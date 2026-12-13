@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Lock, Eye, EyeOff, AlertCircle, ShieldAlert } from 'lucide-react';
-import { isCustomAdminPasswordConfigured, verifyAdminPassword } from '../lib/auth';
+import { Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { verifyAdminPassword } from '../lib/auth';
 
 interface AdminLoginProps {
   onSuccess: () => void;
@@ -12,8 +12,6 @@ export function AdminLogin({ onSuccess, onCancel }: AdminLoginProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const customConfigured = isCustomAdminPasswordConfigured();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -112,18 +110,6 @@ export function AdminLogin({ onSuccess, onCancel }: AdminLoginProps) {
             </button>
           </div>
         </form>
-
-        {!customConfigured && (
-          <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-amber-950 leading-relaxed">
-            <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <span className="font-semibold">Catatan Keamanan Produksi:</span> Password default
-              awal adalah <code className="font-mono font-semibold">adminpaud2025</code>. Segera
-              atur variabel <code className="font-mono font-semibold">VITE_ADMIN_PASSWORD</code> di
-              Vercel Environment Variables sebelum dibagikan ke publik.
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
