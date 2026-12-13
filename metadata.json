@@ -1,0 +1,8 @@
+{
+  "name": "Evaluasi Kinerja HMP PG-PAUD UNESA",
+  "description": "Sistem Evaluasi Kinerja Organisasi & Kinerja Personal Himpunan Mahasiswa PG-PAUD UNESA Periode 2025–2026 (100% Anonim)",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
