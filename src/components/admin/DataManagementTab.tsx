@@ -706,27 +706,27 @@ export function DataManagementTab({
       )}
 
       {/* CSV Import, Export & Delete-All Action Bar */}
-      <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4">
+      <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4 overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <h2 className="font-display font-bold text-lg text-[#2D1A22] flex items-center gap-2">
-              <FileSpreadsheet className="w-5 h-5 text-rose-600" aria-hidden="true" />
-              <span>Import, Export & Manajemen Massal (CSV)</span>
+              <FileSpreadsheet className="w-5 h-5 text-rose-600 shrink-0" aria-hidden="true" />
+              <span>Import, Export &amp; Manajemen Massal (CSV)</span>
             </h2>
             <p className="text-sm text-[#6B4A57]">
               Unggah file <code className="font-mono text-xs">.csv</code> dengan kolom{' '}
-              <code className="font-mono text-xs">nama_departemen,nama_anggota,jabatan</code>.
+              <code className="font-mono text-xs break-all">nama_departemen,nama_anggota,jabatan</code>.
               Setelah disimpan, daftar Departemen dan Data Personal Anggota langsung terbarui.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto min-w-0">
             <button
               type="button"
               onClick={downloadTemplateCsv}
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-medium text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+              className="max-w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-medium text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap text-center"
             >
-              <Download className="w-4 h-4" aria-hidden="true" />
+              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Template CSV</span>
             </button>
 
@@ -734,15 +734,15 @@ export function DataManagementTab({
               <button
                 type="button"
                 onClick={handleExportCurrentCsv}
-                className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-medium text-[#2D1A22] bg-white hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+                className="max-w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-medium text-[#2D1A22] bg-white hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap text-center"
               >
-                <Download className="w-4 h-4 text-rose-600" aria-hidden="true" />
+                <Download className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
                 <span>Export Data Saat Ini</span>
               </button>
             )}
 
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer whitespace-nowrap">
-              <Upload className="w-4 h-4" aria-hidden="true" />
+            <label className="max-w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap text-center">
+              <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Import CSV</span>
               <input
                 type="file"
@@ -757,10 +757,10 @@ export function DataManagementTab({
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteAllStep('confirm')}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer whitespace-nowrap"
+                  className="max-w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap text-center"
                 >
-                  <Trash2 className="w-4 h-4" aria-hidden="true" />
-                  <span>Hapus Semua Departemen & Anggota</span>
+                  <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Hapus Semua Departemen &amp; Anggota</span>
                 </button>
               )}
           </div>
@@ -1054,17 +1054,17 @@ export function DataManagementTab({
         </section>
 
         {/* Members CRUD */}
-        <section className="lg:col-span-7 bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-5">
+        <section className="lg:col-span-7 bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-5 overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="font-display font-bold text-lg text-[#2D1A22] flex items-center gap-2">
-              <Users className="w-5 h-5 text-rose-600" aria-hidden="true" />
+            <h2 className="font-display font-bold text-lg text-[#2D1A22] flex items-center gap-2 min-w-0">
+              <Users className="w-5 h-5 text-rose-600 shrink-0" aria-hidden="true" />
               <span>Data Personal Anggota ({filteredMembers.length})</span>
             </h2>
             <select
               value={memberFilterDept}
               onChange={(e) => setMemberFilterDept(e.target.value)}
               aria-label="Filter anggota berdasarkan departemen"
-              className="min-h-[38px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-1.5 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+              className="w-full sm:w-auto sm:max-w-[220px] max-w-full min-w-0 min-h-[38px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-1.5 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
             >
               <option value="all">Semua Departemen</option>
               {departments.map((d) => (
@@ -1086,12 +1086,12 @@ export function DataManagementTab({
                 value={memberName}
                 onChange={(e) => setMemberName(e.target.value)}
                 placeholder="Nama Lengkap Anggota"
-                className="min-h-[40px] rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className="w-full max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
               />
               <select
                 value={memberDeptId || departments[0]?.id || ''}
                 onChange={(e) => setMemberDeptId(e.target.value)}
-                className="min-h-[40px] rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className="w-full max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
               >
                 {departments.length === 0 ? (
                   <option value="">Buat departemen dulu</option>
@@ -1108,7 +1108,7 @@ export function DataManagementTab({
                 value={memberPosition}
                 onChange={(e) => setMemberPosition(e.target.value)}
                 placeholder="Jabatan (mis. Staf Ahli)"
-                className="min-h-[40px] rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className="w-full max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
               />
             </div>
             <button

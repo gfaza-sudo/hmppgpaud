@@ -219,3 +219,31 @@ export async function verifyMemberLogin(
 
   return { ok: true };
 }
+
+export function isResponderTrackingColumnMissingError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { code?: string; message?: string };
+  const msg = (err.message || '').toLowerCase();
+  return (
+    err.code === '42703' ||
+    err.code === 'PGRST204' ||
+    msg.includes('responder_member_id')
+  );
+}
+
+export async function fetchResponderEvaluatedDeptIds(memberId: string): Promise<string[]> {
+  try {
+    const { data, error } = await supabase
+      .from('department_evaluations')
+      .select('department_id')
+      .eq('responder_member_id', memberId);
+
+    if (error || !data) {
+      return [];
+    }
+
+    return Array.from(new Set(data.map((row) => row.department_id)));
+  } catch {
+    return [];
+  }
+}

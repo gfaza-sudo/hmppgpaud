@@ -5,11 +5,17 @@ import {
   type Department,
   type DepartmentEvaluation,
   type Member,
+  type MemberAccessRecord,
   type PersonalEvaluation,
   type SupabaseConnectionStatus,
   type WizardStep,
 } from './types';
 import { diagnoseSupabaseError, supabase } from './lib/supabase';
+import {
+  fetchMemberAccessList,
+  fetchResponderEvaluatedDeptIds,
+  isResponderTrackingColumnMissingError,
+} from './lib/memberAuth';
 import { DEFAULT_APP_SETTINGS, loadAppSettings } from './lib/settings';
 import { Header } from './components/Header';
 import { WizardProgress } from './components/WizardProgress';
@@ -32,6 +38,7 @@ export default function App() {
   });
   const [isAdminAuth, setIsAdminAuth] = useState(false);
   const [loggedInMember, setLoggedInMember] = useState<Member | null>(null);
+  const [responderMember, setResponderMember] = useState<Member | null>(null);
 
   // Organization Settings (Logo, Name, Period)
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
@@ -44,27 +51,16 @@ export default function App() {
   const [loadingData, setLoadingData] = useState(true);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
+  const [memberAccessRecords, setMemberAccessRecords] = useState<MemberAccessRecord[]>([]);
   const [deptEvaluations, setDeptEvaluations] = useState<DepartmentEvaluation[]>([]);
   const [personalEvaluations, setPersonalEvaluations] = useState<PersonalEvaluation[]>([]);
+  const [attributionColumnMissing, setAttributionColumnMissing] = useState(false);
 
-  // Responder wizard state (in-memory + session-only department badge, zero identity tracking)
+  // Responder wizard state
   const [wizardStep, setWizardStep] = useState<WizardStep>('landing');
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
   const [evaluatedMemberIds, setEvaluatedMemberIds] = useState<string[]>([]);
-  const [evaluatedDeptIds, setEvaluatedDeptIds] = useState<string[]>(() => {
-    try {
-      const raw = window.sessionStorage.getItem('hmp_pgpaud_evaluated_depts');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          return parsed.filter((id): id is string => typeof id === 'string');
-        }
-      }
-    } catch {
-      // Ignore storage issues
-    }
-    return [];
-  });
+  const [evaluatedDeptIds, setEvaluatedDeptIds] = useState<string[]>([]);
 
   useEffect(() => {
     document.title = `Evaluasi Kinerja ${settings.org_name} ${settings.period}`;
@@ -109,39 +105,83 @@ export default function App() {
   const fetchAdminAllData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [deptRes, memRes, deptEvalRes, persEvalRes, loadedSettings] = await Promise.all([
-        supabase
-          .from('departments')
-          .select('id, name, description, created_at')
-          .order('name', { ascending: true }),
-        supabase
-          .from('members')
-          .select('id, department_id, name, position, created_at')
-          .order('name', { ascending: true }),
-        supabase
-          .from('department_evaluations')
-          .select(
-            'id, department_id, score_proker, score_coordination, score_communication, score_innovation, score_impact, feedback'
-          ),
-        supabase
-          .from('personal_evaluations')
-          .select(
-            'id, member_id, department_id, score_responsibility, score_activity, score_attitude, score_teamwork, score_initiative, feedback'
-          ),
-        loadAppSettings(),
-      ]);
+      const [deptRes, memRes, deptEvalRes, persEvalRes, accessRes, loadedSettings] =
+        await Promise.all([
+          supabase
+            .from('departments')
+            .select('id, name, description, created_at')
+            .order('name', { ascending: true }),
+          supabase
+            .from('members')
+            .select('id, department_id, name, position, created_at')
+            .order('name', { ascending: true }),
+          supabase
+            .from('department_evaluations')
+            .select(
+              'id, department_id, responder_member_id, score_proker, score_coordination, score_communication, score_innovation, score_impact, feedback'
+            ),
+          supabase
+            .from('personal_evaluations')
+            .select(
+              'id, member_id, department_id, responder_member_id, score_responsibility, score_activity, score_attitude, score_teamwork, score_initiative, feedback'
+            ),
+          fetchMemberAccessList(),
+          loadAppSettings(),
+        ]);
 
       setSettings(loadedSettings);
+      setMemberAccessRecords(accessRes.records);
 
-      const firstError =
-        deptRes.error || memRes.error || deptEvalRes.error || persEvalRes.error;
-      if (firstError) {
-        setConnection(diagnoseSupabaseError(firstError));
+      if (deptRes.error) {
+        setConnection(diagnoseSupabaseError(deptRes.error));
+        return;
+      }
+      if (memRes.error) {
+        setConnection(diagnoseSupabaseError(memRes.error));
         return;
       }
 
       setDepartments(deptRes.data || []);
       setMembers(memRes.data || []);
+
+      // Graceful fallback if responder_member_id column hasn't been added yet in live Supabase
+      if (
+        (deptEvalRes.error && isResponderTrackingColumnMissingError(deptEvalRes.error)) ||
+        (persEvalRes.error && isResponderTrackingColumnMissingError(persEvalRes.error))
+      ) {
+        setAttributionColumnMissing(true);
+        const [fallbackDeptEvalRes, fallbackPersEvalRes] = await Promise.all([
+          supabase
+            .from('department_evaluations')
+            .select(
+              'id, department_id, score_proker, score_coordination, score_communication, score_innovation, score_impact, feedback'
+            ),
+          supabase
+            .from('personal_evaluations')
+            .select(
+              'id, member_id, department_id, score_responsibility, score_activity, score_attitude, score_teamwork, score_initiative, feedback'
+            ),
+        ]);
+
+        const fallbackErr = fallbackDeptEvalRes.error || fallbackPersEvalRes.error;
+        if (fallbackErr) {
+          setConnection(diagnoseSupabaseError(fallbackErr));
+          return;
+        }
+
+        setDeptEvaluations(fallbackDeptEvalRes.data || []);
+        setPersonalEvaluations(fallbackPersEvalRes.data || []);
+        setConnection({ status: 'connected', message: 'Terhubung ke Supabase.' });
+        return;
+      }
+
+      const evalError = deptEvalRes.error || persEvalRes.error;
+      if (evalError) {
+        setConnection(diagnoseSupabaseError(evalError));
+        return;
+      }
+
+      setAttributionColumnMissing(false);
       setDeptEvaluations(deptEvalRes.data || []);
       setPersonalEvaluations(persEvalRes.data || []);
       setConnection({ status: 'connected', message: 'Terhubung ke Supabase.' });
@@ -152,6 +192,7 @@ export default function App() {
     }
   }, []);
 
+  // IMPORTANT: Never fetch responder_member_id for Member Results Portal
   const fetchMemberPortalData = useCallback(async (memberId: string) => {
     setLoadingData(true);
     try {
@@ -209,6 +250,7 @@ export default function App() {
       setLoggedInMember(null);
       setDeptEvaluations([]);
       setPersonalEvaluations([]);
+      setMemberAccessRecords([]);
       if (window.location.pathname.startsWith('/admin')) {
         setAppView('admin-login');
       } else if (window.location.pathname.startsWith('/anggota')) {
@@ -229,6 +271,7 @@ export default function App() {
     setLoggedInMember(null);
     setDeptEvaluations([]);
     setPersonalEvaluations([]);
+    setMemberAccessRecords([]);
     setAppView('admin-login');
   };
 
@@ -240,6 +283,7 @@ export default function App() {
     setLoggedInMember(null);
     setDeptEvaluations([]);
     setPersonalEvaluations([]);
+    setMemberAccessRecords([]);
     setAppView('member-login');
   };
 
@@ -251,7 +295,12 @@ export default function App() {
     setLoggedInMember(null);
     setDeptEvaluations([]);
     setPersonalEvaluations([]);
+    setMemberAccessRecords([]);
+    setSelectedDept(null);
+    setEvaluatedMemberIds([]);
+    setWizardStep('landing');
     setAppView('responder');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleAdminLoginSuccess = () => {
@@ -265,6 +314,7 @@ export default function App() {
     setIsAdminAuth(false);
     setDeptEvaluations([]);
     setPersonalEvaluations([]);
+    setMemberAccessRecords([]);
     navigateToHome();
   };
 
@@ -282,7 +332,25 @@ export default function App() {
     navigateToHome();
   };
 
+  const handleResponderLoginSuccess = async (member: Member) => {
+    setResponderMember(member);
+    setSelectedDept(null);
+    setEvaluatedMemberIds([]);
+    setWizardStep('landing');
+    const doneDeptIds = await fetchResponderEvaluatedDeptIds(member.id);
+    setEvaluatedDeptIds(doneDeptIds);
+  };
+
+  const handleResponderLogout = () => {
+    setResponderMember(null);
+    setEvaluatedDeptIds([]);
+    setSelectedDept(null);
+    setEvaluatedMemberIds([]);
+    setWizardStep('landing');
+  };
+
   const handleSelectDepartment = (dept: Department) => {
+    if (!responderMember) return;
     setSelectedDept(dept);
     setEvaluatedMemberIds([]);
     setWizardStep('department-eval');
@@ -294,8 +362,11 @@ export default function App() {
     feedback: string
   ) => {
     if (!selectedDept) return;
+    if (!responderMember) {
+      throw new Error('Silakan masuk menggunakan akun anggota himpunan terlebih dahulu.');
+    }
 
-    const { error } = await supabase.from('department_evaluations').insert({
+    const basePayload = {
       department_id: selectedDept.id,
       score_proker: scores.score_proker,
       score_coordination: scores.score_coordination,
@@ -303,7 +374,17 @@ export default function App() {
       score_innovation: scores.score_innovation,
       score_impact: scores.score_impact,
       feedback,
+    };
+
+    let { error } = await supabase.from('department_evaluations').insert({
+      ...basePayload,
+      responder_member_id: responderMember.id,
     });
+
+    if (error && isResponderTrackingColumnMissingError(error)) {
+      const retry = await supabase.from('department_evaluations').insert(basePayload);
+      error = retry.error;
+    }
 
     if (error) {
       const diag = diagnoseSupabaseError(error);
@@ -319,7 +400,11 @@ export default function App() {
     scores: Record<string, number>,
     feedback: string
   ) => {
-    const { error } = await supabase.from('personal_evaluations').insert({
+    if (!responderMember) {
+      throw new Error('Silakan masuk menggunakan akun anggota himpunan terlebih dahulu.');
+    }
+
+    const basePayload = {
       member_id: member.id,
       department_id: member.department_id,
       score_responsibility: scores.score_responsibility,
@@ -328,7 +413,17 @@ export default function App() {
       score_teamwork: scores.score_teamwork,
       score_initiative: scores.score_initiative,
       feedback,
+    };
+
+    let { error } = await supabase.from('personal_evaluations').insert({
+      ...basePayload,
+      responder_member_id: responderMember.id,
     });
+
+    if (error && isResponderTrackingColumnMissingError(error)) {
+      const retry = await supabase.from('personal_evaluations').insert(basePayload);
+      error = retry.error;
+    }
 
     if (error) {
       const diag = diagnoseSupabaseError(error);
@@ -340,18 +435,19 @@ export default function App() {
 
   const handleFinishWizard = () => {
     if (selectedDept) {
-      setEvaluatedDeptIds((prev) => {
-        if (prev.includes(selectedDept.id)) return prev;
-        const next = [...prev, selectedDept.id];
-        try {
-          window.sessionStorage.setItem('hmp_pgpaud_evaluated_depts', JSON.stringify(next));
-        } catch {
-          // Ignore storage issues
-        }
-        return next;
-      });
+      setEvaluatedDeptIds((prev) =>
+        prev.includes(selectedDept.id) ? prev : [...prev, selectedDept.id]
+      );
     }
     setWizardStep('thank-you');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackToMainDashboard = () => {
+    setSelectedDept(null);
+    setEvaluatedMemberIds([]);
+    setWizardStep('landing');
+    fetchPublicMasterData();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -360,11 +456,18 @@ export default function App() {
     setEvaluatedMemberIds([]);
     setWizardStep('landing');
     fetchPublicMasterData();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => {
+      const el = document.getElementById('pilih-departemen');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 60);
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFF9FA] text-[#2D1A22]">
+    <div className="min-h-screen flex flex-col bg-[#FFF9FA] text-[#2D1A22] overflow-x-hidden">
       <Header
         appView={appView}
         settings={settings}
@@ -373,7 +476,7 @@ export default function App() {
         onNavigateHome={navigateToHome}
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <main className="flex-1 w-full min-w-0 max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {appView === 'responder' && (
           <>
             {wizardStep !== 'landing' && <WizardProgress currentStep={wizardStep} />}
@@ -383,10 +486,13 @@ export default function App() {
                 settings={settings}
                 departments={departments}
                 members={members}
+                responderMember={responderMember}
                 evaluatedDeptIds={evaluatedDeptIds}
                 loading={loadingData}
                 connection={connection}
                 onRetryConnection={fetchPublicMasterData}
+                onResponderLoginSuccess={handleResponderLoginSuccess}
+                onResponderLogout={handleResponderLogout}
                 onSelectDepartment={handleSelectDepartment}
                 onOpenAdmin={navigateToAdmin}
                 onOpenMemberPortal={navigateToMember}
@@ -424,6 +530,11 @@ export default function App() {
                 settings={settings}
                 departmentName={selectedDept.name}
                 personalCount={evaluatedMemberIds.length}
+                evaluatedDeptCount={
+                  departments.filter((d) => evaluatedDeptIds.includes(d.id)).length
+                }
+                totalDeptCount={departments.length}
+                onBackToMainDashboard={handleBackToMainDashboard}
                 onEvaluateAnother={handleRestartWizard}
               />
             )}
@@ -463,8 +574,10 @@ export default function App() {
             onUpdateSettings={setSettings}
             departments={departments}
             members={members}
+            memberAccessRecords={memberAccessRecords}
             deptEvaluations={deptEvaluations}
             personalEvaluations={personalEvaluations}
+            attributionColumnMissing={attributionColumnMissing}
             loading={loadingData}
             onSyncMasterData={(nextDepts, nextMems) => {
               setDepartments(nextDepts);
@@ -481,7 +594,7 @@ export default function App() {
           <span>
             {settings.org_name} · Periode {settings.period}
           </span>
-          <span>Sistem Evaluasi Kinerja Organisasi & Personal · 100% Anonim</span>
+          <span>Sistem Evaluasi Kinerja Organisasi &amp; Personal</span>
         </div>
       </footer>
     </div>

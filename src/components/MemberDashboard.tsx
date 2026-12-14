@@ -185,8 +185,8 @@ export function MemberDashboard({
       <div className="bg-rose-50/70 border border-rose-200/80 rounded-2xl p-4 flex items-center gap-3 text-xs sm:text-sm text-rose-950">
         <ShieldCheck className="w-5 h-5 text-rose-600 shrink-0" aria-hidden="true" />
         <span>
-          Seluruh nilai dan masukan di halaman ini sinkron langsung dengan hasil rekapitulasi resmi
-          dalam mode <strong>Anonim Mutlak</strong>. Identitas pengirim tidak direkam sama sekali.
+          Seluruh nilai dan masukan di halaman ini sinkron langsung dengan hasil rekapitulasi dan
+          ditampilkan secara <strong>anonim tanpa identitas pengirim</strong>.
         </span>
       </div>
 
@@ -228,29 +228,29 @@ export function MemberDashboard({
       </div>
 
       {/* View Switcher */}
-      <div className="inline-flex p-1 bg-rose-100/70 rounded-xl border border-rose-200/70">
+      <div className="flex flex-col sm:inline-flex w-full sm:w-auto max-w-full p-1 bg-rose-100/70 rounded-xl border border-rose-200/70 gap-1 sm:gap-0">
         <button
           type="button"
           onClick={() => setSectionView('personal')}
-          className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+          className={`inline-flex items-center justify-start sm:justify-center gap-2 w-full sm:w-auto max-w-full px-4 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap text-left ${
             sectionView === 'personal'
               ? 'bg-white text-rose-900 shadow-sm'
               : 'text-[#6B4A57] hover:text-[#2D1A22]'
           }`}
         >
-          <UserCheck className="w-4 h-4" aria-hidden="true" />
+          <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Perolehan Personal Saya ({myPersonalEvals.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setSectionView('department')}
-          className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+          className={`inline-flex items-center justify-start sm:justify-center gap-2 w-full sm:w-auto max-w-full px-4 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap text-left ${
             sectionView === 'department'
               ? 'bg-white text-rose-900 shadow-sm'
               : 'text-[#6B4A57] hover:text-[#2D1A22]'
           }`}
         >
-          <Building2 className="w-4 h-4" aria-hidden="true" />
+          <Building2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Perolehan Departemen ({myDeptEvals.length})</span>
         </button>
       </div>

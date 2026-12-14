@@ -141,7 +141,7 @@ export function MemberLogin({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <label htmlFor="member-login-dept" className="block text-xs font-medium text-[#5C3D49]">
                 Filter Departemen (Opsional)
               </label>
@@ -149,7 +149,7 @@ export function MemberLogin({
                 id="member-login-dept"
                 value={filterDeptId}
                 onChange={(e) => setFilterDeptId(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className="w-full max-w-full min-w-0 min-h-[42px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
               >
                 <option value="all">Semua Departemen</option>
                 {departments.map((d) => (
@@ -160,7 +160,7 @@ export function MemberLogin({
               </select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <label htmlFor="member-login-select" className="block text-sm font-medium text-[#2D1A22]">
                 Nama Anggota Terdaftar
               </label>
@@ -171,7 +171,7 @@ export function MemberLogin({
                   setSelectedMemberId(e.target.value);
                   if (error) setError(null);
                 }}
-                className="w-full min-h-[44px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className="w-full max-w-full min-w-0 min-h-[44px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
               >
                 {registeredMembers.length === 0 ? (
                   <option value="">Tidak ada anggota terdaftar pada departemen ini</option>
@@ -249,8 +249,8 @@ export function MemberLogin({
         <div className="bg-rose-50/70 border border-rose-200/80 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-rose-950 leading-relaxed">
           <ShieldCheck className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            Identitas pemberi nilai tidak pernah direkam atau ditampilkan. Data di portal ini
-            bersifat 100% Anonim dan sinkron langsung dengan rekapitulasi resmi.
+            Identitas pemberi nilai tidak pernah ditampilkan pada portal ini. Data perolehan
+            bersifat anonim dan sinkron langsung dengan rekapitulasi resmi.
           </span>
         </div>
       </div>

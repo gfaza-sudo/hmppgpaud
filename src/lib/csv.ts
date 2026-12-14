@@ -44,7 +44,7 @@ export function downloadMemberAccessTemplateCsv(
   departments: Department[],
   members: Member[]
 ): void {
-  const headers = ['nama_departemen', 'nama_anggota', 'password', 'status'];
+  const headers = ['nama_departemen', 'nama_anggota', 'jabatan', 'password'];
   const deptMap = new Map<string, string>();
   departments.forEach((d) => deptMap.set(d.id, d.name));
 
@@ -57,16 +57,21 @@ export function downloadMemberAccessTemplateCsv(
         const deptCmp = deptA.localeCompare(deptB);
         return deptCmp !== 0 ? deptCmp : a.name.localeCompare(b.name);
       })
-      .map((m) => [deptMap.get(m.department_id) || '', m.name, '', 'aktif']);
+      .map((m) => [deptMap.get(m.department_id) || '', m.name, m.position, '']);
   } else {
     rows = [
-      ['Badan Pengurus Harian (BPH)', 'Nadia Putri Maharani', 'paud-nadia1', 'aktif'],
-      ['Badan Pengurus Harian (BPH)', 'Aulia Rahmawati', 'paud-aulia2', 'aktif'],
-      ['Pengembangan Sumber Daya Mahasiswa (PSDM)', 'Rizka Amelia Putri', 'paud-rizka3', 'aktif'],
+      ['Badan Pengurus Harian (BPH)', 'Nadia Putri Maharani', 'Ketua Himpunan', 'paud-nadia1'],
+      ['Badan Pengurus Harian (BPH)', 'Aulia Rahmawati', 'Wakil Ketua Himpunan', 'paud-aulia2'],
+      [
+        'Pengembangan Sumber Daya Mahasiswa (PSDM)',
+        'Rizka Amelia Putri',
+        'Kepala Departemen',
+        'paud-rizka3',
+      ],
     ];
   }
 
-  downloadCsvFile('template_akses_password_anggota_hmp_pgpaud.csv', headers, rows);
+  downloadCsvFile('template_anggota_dan_password_hmp_pgpaud.csv', headers, rows);
 }
 
 function splitCsvLine(line: string, delimiter: string): string[] {
@@ -192,31 +197,42 @@ export function parseMemberAccessCsv(
 
   const deptIdx = headers.indexOf('nama_departemen');
   const memberIdx = headers.indexOf('nama_anggota');
+  const jabatanIdx = headers.indexOf('jabatan');
   const passwordIdx = headers.indexOf('password');
   const statusIdx = headers.indexOf('status');
 
-  if (memberIdx === -1 || passwordIdx === -1) {
+  if (deptIdx === -1 || memberIdx === -1 || jabatanIdx === -1 || passwordIdx === -1) {
     return {
       rows: [],
       headerError:
-        'Header CSV tidak sesuai. Gunakan kolom wajib: nama_anggota, password (kolom opsional: nama_departemen, status).',
+        'Header CSV tidak sesuai. Gunakan kolom wajib: nama_departemen, nama_anggota, jabatan, password (kolom opsional: status).',
     };
   }
 
-  const deptNameById = new Map<string, string>();
-  departments.forEach((d) => deptNameById.set(d.id, d.name));
+  const deptByLower = new Map<string, Department>();
+  departments.forEach((d) => deptByLower.set(d.name.trim().toLowerCase(), d));
 
-  const seenMemberIds = new Set<string>();
+  const memberByDeptAndName = new Map<string, Member>();
+  members.forEach((m) => {
+    const dName = departments.find((d) => d.id === m.department_id)?.name || '';
+    memberByDeptAndName.set(
+      `${dName.trim().toLowerCase()}::${m.name.trim().toLowerCase()}`,
+      m
+    );
+  });
+
+  const seenRowKeys = new Set<string>();
   const rows: MemberAccessCsvRow[] = [];
 
   for (let i = 1; i < lines.length; i++) {
     const cells = splitCsvLine(lines[i], delimiter);
-    const nama_departemen = deptIdx !== -1 ? (cells[deptIdx] || '').trim() : '';
+    const nama_departemen = (cells[deptIdx] || '').trim();
     const nama_anggota = (cells[memberIdx] || '').trim();
+    const jabatan = (cells[jabatanIdx] || '').trim();
     const password = (cells[passwordIdx] || '').trim();
     const statusRaw = statusIdx !== -1 ? (cells[statusIdx] || '').trim().toLowerCase() : '';
 
-    if (!nama_departemen && !nama_anggota && !password && !statusRaw) {
+    if (!nama_departemen && !nama_anggota && !jabatan && !password && !statusRaw) {
       continue;
     }
 
@@ -232,9 +248,9 @@ export function parseMemberAccessCsv(
       }
     }
 
-    if (!nama_anggota) {
-      errors.push('Nama anggota kosong');
-    }
+    if (!nama_departemen) errors.push('Nama departemen kosong');
+    if (!nama_anggota) errors.push('Nama anggota kosong');
+    if (!jabatan) errors.push('Jabatan kosong');
 
     if (!password) {
       errors.push('Password kosong (min. 6 karakter)');
@@ -242,52 +258,31 @@ export function parseMemberAccessCsv(
       errors.push('Password minimal 6 karakter');
     }
 
-    let matchedMember: Member | undefined;
-    let matchedDeptName: string | undefined;
+    const deptLower = nama_departemen.toLowerCase();
+    const memLower = nama_anggota.toLowerCase();
+    const rowKey = `${deptLower}::${memLower}`;
 
-    if (nama_anggota) {
-      const targetNameLower = nama_anggota.toLowerCase();
-      const byName = members.filter(
-        (m) => m.name.trim().toLowerCase() === targetNameLower
-      );
-
-      if (byName.length === 0) {
-        errors.push('Anggota belum terdaftar di Data Personal Anggota');
-      } else if (nama_departemen) {
-        const targetDeptLower = nama_departemen.toLowerCase();
-        const byDeptAndName = byName.filter(
-          (m) => (deptNameById.get(m.department_id) || '').trim().toLowerCase() === targetDeptLower
-        );
-        if (byDeptAndName.length === 0) {
-          errors.push('Anggota tidak ditemukan di departemen tersebut');
-        } else {
-          matchedMember = byDeptAndName[0];
-          matchedDeptName = deptNameById.get(matchedMember.department_id) || nama_departemen;
-        }
-      } else if (byName.length > 1) {
-        errors.push('Nama anggota ganda di beberapa departemen; isi kolom nama_departemen');
-      } else {
-        matchedMember = byName[0];
-        matchedDeptName = deptNameById.get(matchedMember.department_id) || '';
-      }
-    }
-
-    if (matchedMember) {
-      if (seenMemberIds.has(matchedMember.id)) {
-        errors.push('Duplikat anggota dalam file CSV');
+    if (nama_departemen && nama_anggota) {
+      if (seenRowKeys.has(rowKey)) {
+        errors.push('Duplikat anggota pada file CSV');
       } else if (errors.length === 0) {
-        seenMemberIds.add(matchedMember.id);
+        seenRowKeys.add(rowKey);
       }
     }
+
+    const existingDept = deptByLower.get(deptLower);
+    const existingMember = memberByDeptAndName.get(rowKey);
 
     rows.push({
-      nama_departemen: nama_departemen || matchedDeptName || '',
+      nama_departemen,
       nama_anggota,
+      jabatan,
       password,
       is_active,
-      member_id: matchedMember?.id,
-      matched_dept_name: matchedDeptName,
-      already_registered: matchedMember ? existingAccessMemberIds.has(matchedMember.id) : false,
+      member_id: existingMember?.id,
+      dept_exists: Boolean(existingDept),
+      member_exists: Boolean(existingMember),
+      already_registered: existingMember ? existingAccessMemberIds.has(existingMember.id) : false,
       valid: errors.length === 0,
       error: errors.length > 0 ? errors.join(', ') : undefined,
     });

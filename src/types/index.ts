@@ -16,6 +16,7 @@ export interface Member {
 export interface DepartmentEvaluation {
   id: string;
   department_id: string;
+  responder_member_id?: string | null;
   score_proker: number;
   score_coordination: number;
   score_communication: number;
@@ -29,6 +30,7 @@ export interface PersonalEvaluation {
   id: string;
   member_id: string;
   department_id: string;
+  responder_member_id?: string | null;
   score_responsibility: number;
   score_activity: number;
   score_attitude: number;
@@ -47,7 +49,13 @@ export type AppView =
   | 'member-login'
   | 'member-dashboard';
 
-export type AdminTab = 'data' | 'recap' | 'form-editor' | 'member-access' | 'settings';
+export type AdminTab =
+  | 'recap'
+  | 'tracking'
+  | 'data'
+  | 'form-editor'
+  | 'member-access'
+  | 'settings';
 
 export interface MemberAccessRecord {
   member_id: string;
@@ -74,10 +82,12 @@ export interface CsvImportRow {
 export interface MemberAccessCsvRow {
   nama_departemen: string;
   nama_anggota: string;
+  jabatan: string;
   password: string;
   is_active: boolean;
   member_id?: string;
-  matched_dept_name?: string;
+  dept_exists?: boolean;
+  member_exists?: boolean;
   already_registered?: boolean;
   valid: boolean;
   error?: string;
@@ -90,12 +100,34 @@ export interface IndicatorMeta {
   description: string;
 }
 
+export type LogoOrder = 'himpunan-first' | 'cabinet-first';
+export type LogoPlacement = 'left' | 'right' | 'split';
+export type LogoSize = 'sm' | 'md' | 'lg';
+export type ImageLayoutPosition = 'right' | 'left' | 'top';
+export type ImageFocusPosition = 'center' | 'top' | 'bottom' | 'left' | 'right';
+export type ImageFitMode = 'cover' | 'contain';
+
+export interface LayoutSettings {
+  logo_order: LogoOrder;
+  logo_placement: LogoPlacement;
+  logo_size: LogoSize;
+  hero_image_layout: ImageLayoutPosition;
+  hero_image_focus: ImageFocusPosition;
+  hero_image_fit: ImageFitMode;
+  thankyou_image_layout: ImageLayoutPosition;
+  thankyou_image_focus: ImageFocusPosition;
+  thankyou_image_fit: ImageFitMode;
+}
+
 export interface AppSettings {
   org_name: string;
+  cabinet_name: string;
   period: string;
   logo_url: string;
+  cabinet_logo_url: string;
   hero_image_url: string;
   thankyou_image_url: string;
+  layout_settings: LayoutSettings;
   department_indicators: IndicatorMeta[];
   personal_indicators: IndicatorMeta[];
   score_labels: Record<number, string>;

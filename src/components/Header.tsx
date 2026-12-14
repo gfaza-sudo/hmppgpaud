@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Lock, ArrowLeft, UserCheck } from 'lucide-react';
-import type { AppSettings, AppView } from '../types';
+import type { AppSettings, AppView, LogoSize } from '../types';
 
 interface HeaderProps {
   appView: AppView;
@@ -10,6 +10,18 @@ interface HeaderProps {
   onNavigateHome: () => void;
 }
 
+const LOGO_SIZE_CLASSES: Record<LogoSize, string> = {
+  sm: 'w-8 h-8',
+  md: 'w-10 h-10',
+  lg: 'w-12 h-12',
+};
+
+const FALLBACK_TEXT_CLASSES: Record<LogoSize, string> = {
+  sm: 'text-xs sm:text-sm',
+  md: 'text-sm sm:text-base',
+  lg: 'text-base sm:text-lg',
+};
+
 export function Header({
   appView,
   settings,
@@ -18,41 +30,97 @@ export function Header({
   onNavigateHome,
 }: HeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
+  const [cabinetLogoFailed, setCabinetLogoFailed] = useState(false);
 
   useEffect(() => {
     setLogoFailed(false);
   }, [settings.logo_url]);
 
+  useEffect(() => {
+    setCabinetLogoFailed(false);
+  }, [settings.cabinet_logo_url]);
+
   const showLogoImage = Boolean(settings.logo_url) && !logoFailed;
+  const showCabinetLogo = Boolean(settings.cabinet_logo_url) && !cabinetLogoFailed;
+
+  const { logo_order, logo_placement, logo_size } = settings.layout_settings;
+  const sizeClass = LOGO_SIZE_CLASSES[logo_size] || LOGO_SIZE_CLASSES.sm;
+  const fallbackTextClass = FALLBACK_TEXT_CLASSES[logo_size] || FALLBACK_TEXT_CLASSES.sm;
+
+  const himpunanLogoNode = showLogoImage ? (
+    <img
+      key="himpunan-logo"
+      src={settings.logo_url}
+      alt={`Logo ${settings.org_name}`}
+      referrerPolicy="no-referrer"
+      onError={() => setLogoFailed(true)}
+      className={`${sizeClass} rounded-xl object-contain bg-white border border-rose-100 p-0.5 shrink-0`}
+    />
+  ) : (
+    <span
+      key="himpunan-fallback"
+      aria-hidden="true"
+      className={`${sizeClass} rounded-xl bg-gradient-to-br from-rose-500 to-pink-400 flex items-center justify-center text-white font-display font-bold ${fallbackTextClass} shadow-sm shrink-0`}
+    >
+      HP
+    </span>
+  );
+
+  const cabinetLogoNode = showCabinetLogo ? (
+    <img
+      key="cabinet-logo"
+      src={settings.cabinet_logo_url}
+      alt="Logo Kabinet"
+      referrerPolicy="no-referrer"
+      onError={() => setCabinetLogoFailed(true)}
+      className={`${sizeClass} rounded-xl object-contain bg-white border border-rose-100 p-0.5 shrink-0`}
+    />
+  ) : null;
+
+  const orderedLogos =
+    logo_order === 'cabinet-first'
+      ? [cabinetLogoNode, himpunanLogoNode].filter(Boolean)
+      : [himpunanLogoNode, cabinetLogoNode].filter(Boolean);
+
+  const orgNameNode = (
+    <span className="flex flex-col min-w-0">
+      <span className="font-display font-bold text-sm sm:text-lg tracking-tight text-[#2D1A22] leading-tight sm:whitespace-nowrap">
+        {settings.org_name}
+      </span>
+      {settings.cabinet_name.trim() && (
+        <span className="text-[11px] sm:text-xs font-semibold text-rose-700 leading-tight mt-0.5 truncate">
+          {settings.cabinet_name}
+        </span>
+      )}
+    </span>
+  );
 
   return (
     <header className="sticky top-0 z-30 bg-[#FFF9FA]/92 backdrop-blur-md border-b border-rose-100/80">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-0 sm:h-16 flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-        {/* Zone 1: Brand wordmark + logo */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-2 sm:min-h-[64px] flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+        {/* Zone 1: Brand wordmark + Himpunan & Cabinet Logos */}
         <button
           type="button"
           onClick={onNavigateHome}
-          className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded-lg py-0.5 min-w-0 cursor-pointer"
+          className="flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded-lg py-0.5 min-w-0 max-w-full cursor-pointer"
         >
-          {showLogoImage ? (
-            <img
-              src={settings.logo_url}
-              alt={`Logo ${settings.org_name}`}
-              referrerPolicy="no-referrer"
-              onError={() => setLogoFailed(true)}
-              className="w-8 h-8 rounded-xl object-contain bg-white border border-rose-100 p-0.5 shrink-0"
-            />
+          {logo_placement === 'right' ? (
+            <>
+              {orgNameNode}
+              <span className="inline-flex items-center gap-1.5 shrink-0">{orderedLogos}</span>
+            </>
+          ) : logo_placement === 'split' && orderedLogos.length > 1 ? (
+            <>
+              {orderedLogos[0]}
+              {orgNameNode}
+              {orderedLogos[1]}
+            </>
           ) : (
-            <span
-              aria-hidden="true"
-              className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-pink-400 flex items-center justify-center text-white font-display font-bold text-xs sm:text-sm shadow-sm shrink-0"
-            >
-              HP
-            </span>
+            <>
+              <span className="inline-flex items-center gap-1.5 shrink-0">{orderedLogos}</span>
+              {orgNameNode}
+            </>
           )}
-          <span className="font-display font-bold text-sm sm:text-lg tracking-tight text-[#2D1A22] leading-tight sm:whitespace-nowrap">
-            {settings.org_name}
-          </span>
         </button>
 
         {/* Zone 2: Clean context label on desktop */}
@@ -61,7 +129,7 @@ export function Header({
             Evaluasi Kinerja {settings.period}
           </span>
           <span aria-hidden="true" className="text-rose-200">·</span>
-          <span className="whitespace-nowrap shrink-0">100% Anonim</span>
+          <span className="whitespace-nowrap shrink-0">Evaluasi Konstruktif</span>
         </nav>
 
         {/* Zone 3: Action buttons (left-aligned below on mobile, right corner on desktop) */}

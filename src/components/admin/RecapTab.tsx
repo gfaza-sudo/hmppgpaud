@@ -60,11 +60,13 @@ export function RecapTab({
 
   // Department filters
   const [deptFilterId, setDeptFilterId] = useState<string>('all');
+  const [deptResponderFilter, setDeptResponderFilter] = useState<string>('all');
   const [deptKeyword, setDeptKeyword] = useState<string>('');
 
   // Personal filters
   const [personalDeptFilter, setPersonalDeptFilter] = useState<string>('all');
   const [personalMemberFilter, setPersonalMemberFilter] = useState<string>('all');
+  const [personalResponderFilter, setPersonalResponderFilter] = useState<string>('all');
   const [personalKeyword, setPersonalKeyword] = useState<string>('');
 
   const deptMap = useMemo(() => {
@@ -243,14 +245,25 @@ export function RecapTab({
     const q = deptKeyword.trim().toLowerCase();
     return anonymizedDeptEvals.filter((ev) => {
       if (deptFilterId !== 'all' && ev.department_id !== deptFilterId) return false;
+      if (deptResponderFilter === 'unknown' && ev.responder_member_id) return false;
+      if (
+        deptResponderFilter !== 'all' &&
+        deptResponderFilter !== 'unknown' &&
+        ev.responder_member_id !== deptResponderFilter
+      ) {
+        return false;
+      }
       if (q) {
         const fb = (ev.feedback || '').toLowerCase();
         const deptName = (deptMap[ev.department_id]?.name || '').toLowerCase();
-        if (!fb.includes(q) && !deptName.includes(q)) return false;
+        const senderName = (
+          (ev.responder_member_id ? memberMap[ev.responder_member_id]?.name : '') || ''
+        ).toLowerCase();
+        if (!fb.includes(q) && !deptName.includes(q) && !senderName.includes(q)) return false;
       }
       return true;
     });
-  }, [anonymizedDeptEvals, deptFilterId, deptKeyword, deptMap]);
+  }, [anonymizedDeptEvals, deptFilterId, deptResponderFilter, deptKeyword, deptMap, memberMap]);
 
   // Filtered individual Personal Submissions
   const filteredPersonalSubmissions = useMemo(() => {
@@ -258,10 +271,21 @@ export function RecapTab({
     return anonymizedPersonalEvals.filter((ev) => {
       if (personalDeptFilter !== 'all' && ev.department_id !== personalDeptFilter) return false;
       if (personalMemberFilter !== 'all' && ev.member_id !== personalMemberFilter) return false;
+      if (personalResponderFilter === 'unknown' && ev.responder_member_id) return false;
+      if (
+        personalResponderFilter !== 'all' &&
+        personalResponderFilter !== 'unknown' &&
+        ev.responder_member_id !== personalResponderFilter
+      ) {
+        return false;
+      }
       if (q) {
         const fb = (ev.feedback || '').toLowerCase();
         const mName = (memberMap[ev.member_id]?.name || '').toLowerCase();
-        if (!fb.includes(q) && !mName.includes(q)) return false;
+        const senderName = (
+          (ev.responder_member_id ? memberMap[ev.responder_member_id]?.name : '') || ''
+        ).toLowerCase();
+        if (!fb.includes(q) && !mName.includes(q) && !senderName.includes(q)) return false;
       }
       return true;
     });
@@ -269,6 +293,7 @@ export function RecapTab({
     anonymizedPersonalEvals,
     personalDeptFilter,
     personalMemberFilter,
+    personalResponderFilter,
     personalKeyword,
     memberMap,
   ]);
@@ -309,10 +334,12 @@ export function RecapTab({
 
   const handleExportDeptDetailCsv = () => {
     downloadCsvFile(
-      'detail_respon_anonim_departemen_hmp_pgpaud.csv',
+      'detail_respon_departemen_admin_hmp_pgpaud.csv',
       [
-        'Label Anonim',
-        'Departemen',
+        'No. Respon',
+        'Nama Pengisi (Responder)',
+        'Departemen Pengisi',
+        'Departemen Tujuan',
         deptShortLabels[0] || 'Pelaksanaan Proker',
         deptShortLabels[1] || 'Koordinasi Tim',
         deptShortLabels[2] || 'Komunikasi Publik',
@@ -321,17 +348,23 @@ export function RecapTab({
         'Rata-Rata Respon',
         'Kritik Saran Apresiasi',
       ],
-      filteredDeptSubmissions.map((ev, index) => [
-        `Respon Anonim #${index + 1}`,
-        deptMap[ev.department_id]?.name || ev.department_id,
-        ev.score_proker,
-        ev.score_coordination,
-        ev.score_communication,
-        ev.score_innovation,
-        ev.score_impact,
-        calcDeptAvg(ev).toFixed(2),
-        ev.feedback || '',
-      ])
+      filteredDeptSubmissions.map((ev, index) => {
+        const sender = ev.responder_member_id ? memberMap[ev.responder_member_id] : undefined;
+        const senderDept = sender ? deptMap[sender.department_id]?.name || '-' : '-';
+        return [
+          `Respon #${index + 1}`,
+          sender?.name || 'Tidak Tercatat',
+          senderDept,
+          deptMap[ev.department_id]?.name || ev.department_id,
+          ev.score_proker,
+          ev.score_coordination,
+          ev.score_communication,
+          ev.score_innovation,
+          ev.score_impact,
+          calcDeptAvg(ev).toFixed(2),
+          ev.feedback || '',
+        ];
+      })
     );
   };
 
@@ -371,10 +404,12 @@ export function RecapTab({
 
   const handleExportPersonalDetailCsv = () => {
     downloadCsvFile(
-      'detail_respon_anonim_personal_hmp_pgpaud.csv',
+      'detail_respon_personal_admin_hmp_pgpaud.csv',
       [
-        'Label Anonim',
-        'Nama Anggota',
+        'No. Respon',
+        'Nama Pengisi (Responder)',
+        'Departemen Pengisi',
+        'Nama Anggota Dinilai',
         'Departemen',
         'Jabatan',
         personalShortLabels[0] || 'Tanggung Jawab',
@@ -387,8 +422,12 @@ export function RecapTab({
       ],
       filteredPersonalSubmissions.map((ev, index) => {
         const mem = memberMap[ev.member_id];
+        const sender = ev.responder_member_id ? memberMap[ev.responder_member_id] : undefined;
+        const senderDept = sender ? deptMap[sender.department_id]?.name || '-' : '-';
         return [
-          `Respon Anonim #${index + 1}`,
+          `Respon #${index + 1}`,
+          sender?.name || 'Tidak Tercatat',
+          senderDept,
           mem?.name || ev.member_id,
           deptMap[ev.department_id]?.name || ev.department_id,
           mem?.position || '',
@@ -411,12 +450,13 @@ export function RecapTab({
 
   return (
     <div className="space-y-6">
-      {/* Privacy Notice */}
+      {/* Admin Attribution Notice */}
       <div className="bg-rose-50/70 border border-rose-200/80 rounded-2xl p-4 flex items-center gap-3 text-xs sm:text-sm text-rose-950">
         <ShieldCheck className="w-5 h-5 text-rose-600 shrink-0" aria-hidden="true" />
         <span>
-          Seluruh data di halaman ini ditampilkan dalam mode <strong>Anonim Mutlak</strong>. Tidak
-          ada identitas pengirim, NIM, email, IP address, maupun urutan waktu pelacakan.
+          <strong>Tampilan Khusus Admin:</strong> Rekapitulasi ini menampilkan skor keseluruhan
+          beserta identitas pengisi pada rincian respon satuan. Di <strong>Portal Perolehan Evaluasi</strong>{' '}
+          yang dibuka anggota himpunan, seluruh jawaban tetap ditampilkan secara anonim tanpa identitas pengirim.
         </span>
       </div>
 
@@ -459,50 +499,50 @@ export function RecapTab({
 
       {/* Sub-view switcher: Departemen vs Personal */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="inline-flex p-1 bg-rose-100/70 rounded-xl border border-rose-200/70 self-start">
+        <div className="flex flex-col sm:inline-flex w-full sm:w-auto max-w-full p-1 bg-rose-100/70 rounded-xl border border-rose-200/70 gap-1 sm:gap-0 self-start">
           <button
             type="button"
             onClick={() => setSectionView('department')}
-            className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap ${
               sectionView === 'department'
                 ? 'bg-white text-rose-900 shadow-sm'
                 : 'text-[#6B4A57] hover:text-[#2D1A22]'
             }`}
           >
-            <Building2 className="w-4 h-4" aria-hidden="true" />
+            <Building2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Evaluasi Departemen ({deptEvaluations.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setSectionView('personal')}
-            className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap ${
               sectionView === 'personal'
                 ? 'bg-white text-rose-900 shadow-sm'
                 : 'text-[#6B4A57] hover:text-[#2D1A22]'
             }`}
           >
-            <UserCheck className="w-4 h-4" aria-hidden="true" />
+            <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Evaluasi Personal ({personalEvaluations.length})</span>
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
           {sectionView === 'department' ? (
             <>
               <button
                 type="button"
                 onClick={handleExportDeptRecapCsv}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-rose-800 bg-white hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-rose-800 bg-white hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer max-w-full whitespace-normal sm:whitespace-nowrap text-center"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Export Rekap Departemen CSV</span>
               </button>
               <button
                 type="button"
                 onClick={handleExportDeptDetailCsv}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer max-w-full whitespace-normal sm:whitespace-nowrap text-center"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Export Detail Respon CSV</span>
               </button>
             </>
@@ -511,17 +551,17 @@ export function RecapTab({
               <button
                 type="button"
                 onClick={handleExportPersonalRecapCsv}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-rose-800 bg-white hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-rose-800 bg-white hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer max-w-full whitespace-normal sm:whitespace-nowrap text-center"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Export Rekap Personal CSV</span>
               </button>
               <button
                 type="button"
                 onClick={handleExportPersonalDetailCsv}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer max-w-full whitespace-normal sm:whitespace-nowrap text-center"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Export Detail Respon CSV</span>
               </button>
             </>
@@ -640,28 +680,29 @@ export function RecapTab({
           </section>
 
           {/* Individual Anonymous Submissions (Department) */}
-          <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-5">
+          <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-5 overflow-hidden">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-display font-bold text-base sm:text-lg text-[#2D1A22] flex items-center gap-2">
-                  <MessageSquareText className="w-5 h-5 text-rose-600" aria-hidden="true" />
+                  <MessageSquareText className="w-5 h-5 text-rose-600 shrink-0" aria-hidden="true" />
                   <span>
                     Isi Respon Satuan Departemen ({filteredDeptSubmissions.length})
                   </span>
                 </h3>
                 <p className="text-xs sm:text-sm text-[#6B4A57]">
-                  Menampilkan skor per pengisian beserta kritik, saran, dan apresiasi secara anonim.
+                  Menampilkan skor per pengisian, identitas pengisi (khusus Admin), serta kritik,
+                  saran, dan apresiasi.
                 </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 w-full md:w-auto min-w-0">
                 <select
                   value={deptFilterId}
                   onChange={(e) => setDeptFilterId(e.target.value)}
-                  aria-label="Filter respon berdasarkan departemen"
-                  className="min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  aria-label="Filter respon berdasarkan departemen tujuan"
+                  className="w-full sm:w-auto sm:max-w-[210px] max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
                 >
-                  <option value="all">Semua Departemen</option>
+                  <option value="all">Semua Departemen Tujuan</option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
@@ -669,7 +710,22 @@ export function RecapTab({
                   ))}
                 </select>
 
-                <div className="relative">
+                <select
+                  value={deptResponderFilter}
+                  onChange={(e) => setDeptResponderFilter(e.target.value)}
+                  aria-label="Filter respon berdasarkan pengisi"
+                  className="w-full sm:w-auto sm:max-w-[200px] max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                >
+                  <option value="all">Semua Pengisi</option>
+                  <option value="unknown">Pengisi Tidak Tercatat</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      Pengisi: {m.name}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="relative w-full sm:w-56 min-w-0">
                   <Search
                     className="w-4 h-4 text-[#8C6D79] absolute left-3 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
@@ -678,8 +734,8 @@ export function RecapTab({
                     type="text"
                     value={deptKeyword}
                     onChange={(e) => setDeptKeyword(e.target.value)}
-                    placeholder="Cari kata kunci saran..."
-                    className="w-full sm:w-56 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] pl-9 pr-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    placeholder="Cari saran atau nama pengisi..."
+                    className="w-full max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] pl-9 pr-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
                   />
                 </div>
               </div>
@@ -693,16 +749,28 @@ export function RecapTab({
               <div className="divide-y divide-rose-100">
                 {filteredDeptSubmissions.map((ev, idx) => {
                   const avg = calcDeptAvg(ev);
+                  const sender = ev.responder_member_id
+                    ? memberMap[ev.responder_member_id]
+                    : undefined;
+                  const senderDept = sender ? deptMap[sender.department_id]?.name : undefined;
                   return (
                     <article key={ev.id} className="py-4 sm:py-5 space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                           <span className="font-display font-bold text-[#2D1A22]">
-                            Respon Anonim #{idx + 1}
+                            Respon #{idx + 1}
                           </span>
                           <span aria-hidden="true" className="text-rose-300">·</span>
                           <span className="font-semibold text-rose-700">
-                            {deptMap[ev.department_id]?.name || 'Departemen'}
+                            Tujuan: {deptMap[ev.department_id]?.name || 'Departemen'}
+                          </span>
+                          <span aria-hidden="true" className="text-rose-300">·</span>
+                          <span className="text-[#5C3D49]">
+                            Pengisi:{' '}
+                            <strong className="text-[#2D1A22]">
+                              {sender ? sender.name : 'Tidak tercatat'}
+                            </strong>
+                            {senderDept ? ` (${senderDept})` : ''}
                           </span>
                         </div>
                         <div className="text-xs sm:text-sm font-mono tabular-nums font-bold text-rose-700">
@@ -761,7 +829,7 @@ export function RecapTab({
           </section>
 
           {/* Per-Member Summary Table */}
-          <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4">
+          <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4 overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h3 className="font-display font-bold text-base sm:text-lg text-[#2D1A22]">
                 Rekapitulasi Rata-Rata Skor per Anggota
@@ -773,7 +841,7 @@ export function RecapTab({
                   setPersonalMemberFilter('all');
                 }}
                 aria-label="Filter departemen untuk rekap personal"
-                className="min-h-[38px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-1.5 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className="w-full sm:w-auto sm:max-w-[220px] max-w-full min-w-0 min-h-[38px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-1.5 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
               >
                 <option value="all">Semua Departemen</option>
                 {departments.map((d) => (
@@ -841,21 +909,22 @@ export function RecapTab({
           </section>
 
           {/* Individual Anonymous Submissions (Personal) */}
-          <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-5">
+          <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-5 overflow-hidden">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-display font-bold text-base sm:text-lg text-[#2D1A22] flex items-center gap-2">
-                  <MessageSquareText className="w-5 h-5 text-rose-600" aria-hidden="true" />
+                  <MessageSquareText className="w-5 h-5 text-rose-600 shrink-0" aria-hidden="true" />
                   <span>
                     Isi Respon Satuan Personal ({filteredPersonalSubmissions.length})
                   </span>
                 </h3>
                 <p className="text-xs sm:text-sm text-[#6B4A57]">
-                  Menampilkan penilaian satuan per anggota beserta pesan evaluasi personal anonim.
+                  Menampilkan penilaian satuan per anggota, identitas pengisi (khusus Admin), serta
+                  pesan evaluasi personal.
                 </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row flex-wrap gap-2.5">
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 w-full lg:w-auto min-w-0">
                 <select
                   value={personalDeptFilter}
                   onChange={(e) => {
@@ -863,9 +932,9 @@ export function RecapTab({
                     setPersonalMemberFilter('all');
                   }}
                   aria-label="Filter respon personal berdasarkan departemen"
-                  className="min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className="w-full sm:w-auto sm:max-w-[200px] max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
                 >
-                  <option value="all">Semua Departemen</option>
+                  <option value="all">Semua Departemen Dinilai</option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
@@ -877,17 +946,32 @@ export function RecapTab({
                   value={personalMemberFilter}
                   onChange={(e) => setPersonalMemberFilter(e.target.value)}
                   aria-label="Filter respon personal berdasarkan nama anggota"
-                  className="min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className="w-full sm:w-auto sm:max-w-[200px] max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
                 >
-                  <option value="all">Semua Anggota</option>
+                  <option value="all">Semua Anggota Dinilai</option>
                   {membersForDropdown.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name}
+                      Dinilai: {m.name}
                     </option>
                   ))}
                 </select>
 
-                <div className="relative">
+                <select
+                  value={personalResponderFilter}
+                  onChange={(e) => setPersonalResponderFilter(e.target.value)}
+                  aria-label="Filter respon personal berdasarkan pengisi"
+                  className="w-full sm:w-auto sm:max-w-[200px] max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                >
+                  <option value="all">Semua Pengisi</option>
+                  <option value="unknown">Pengisi Tidak Tercatat</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      Pengisi: {m.name}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="relative w-full sm:w-52 min-w-0">
                   <Search
                     className="w-4 h-4 text-[#8C6D79] absolute left-3 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
@@ -896,8 +980,8 @@ export function RecapTab({
                     type="text"
                     value={personalKeyword}
                     onChange={(e) => setPersonalKeyword(e.target.value)}
-                    placeholder="Cari isi pesan personal..."
-                    className="w-full sm:w-52 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] pl-9 pr-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    placeholder="Cari pesan atau nama..."
+                    className="w-full max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] pl-9 pr-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
                   />
                 </div>
               </div>
@@ -912,21 +996,33 @@ export function RecapTab({
                 {filteredPersonalSubmissions.map((ev, idx) => {
                   const mem = memberMap[ev.member_id];
                   const avg = calcPersonalAvg(ev);
+                  const sender = ev.responder_member_id
+                    ? memberMap[ev.responder_member_id]
+                    : undefined;
+                  const senderDept = sender ? deptMap[sender.department_id]?.name : undefined;
                   return (
                     <article key={ev.id} className="py-4 sm:py-5 space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                           <span className="font-display font-bold text-[#2D1A22]">
-                            Respon Anonim #{idx + 1}
+                            Respon #{idx + 1}
                           </span>
                           <span aria-hidden="true" className="text-rose-300">·</span>
                           <span className="font-semibold text-rose-700">
-                            {mem?.name || 'Anggota'}
+                            Untuk: {mem?.name || 'Anggota'}
                           </span>
                           <span aria-hidden="true" className="text-rose-300">·</span>
                           <span className="text-[#6B4A57]">
                             {deptMap[ev.department_id]?.name || 'Departemen'}
                             {mem?.position ? ` (${mem.position})` : ''}
+                          </span>
+                          <span aria-hidden="true" className="text-rose-300">·</span>
+                          <span className="text-[#5C3D49]">
+                            Pengisi:{' '}
+                            <strong className="text-[#2D1A22]">
+                              {sender ? sender.name : 'Tidak tercatat'}
+                            </strong>
+                            {senderDept ? ` (${senderDept})` : ''}
                           </span>
                         </div>
                         <div className="text-xs sm:text-sm font-mono tabular-nums font-bold text-rose-700">

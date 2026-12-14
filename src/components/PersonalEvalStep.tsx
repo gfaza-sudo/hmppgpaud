@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
   UserCheck,
@@ -50,6 +50,7 @@ export function PersonalEvalStep({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [justSavedName, setJustSavedName] = useState<string | null>(null);
+  const feedbackRef = useRef<HTMLTextAreaElement | null>(null);
 
   const deptMap = departments.reduce<Record<string, Department>>((acc, d) => {
     acc[d.id] = d;
@@ -110,6 +111,13 @@ export function PersonalEvalStep({
       setErrorMsg(
         `Mohon berikan nilai 1–5 untuk seluruh ${indicators.length} indikator personal.`
       );
+      return false;
+    }
+    if (feedback.trim().length === 0) {
+      setErrorMsg(
+        `Mohon isi kolom kritik, saran, dan apresiasi untuk ${selectedMember.name} sebelum menyimpan.`
+      );
+      feedbackRef.current?.focus();
       return false;
     }
 
@@ -230,7 +238,7 @@ export function PersonalEvalStep({
           <div className="flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
             <p className="text-sm font-medium">
-              Evaluasi anonim untuk <span className="font-semibold">{justSavedName}</span> berhasil
+              Evaluasi untuk <span className="font-semibold">{justSavedName}</span> berhasil
               disimpan.{' '}
               {allPrimaryEvaluated
                 ? 'Seluruh anggota wajib sudah dinilai.'
@@ -255,7 +263,7 @@ export function PersonalEvalStep({
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-rose-100">
             <div className="space-y-1.5">
               <div className="text-xs font-medium text-rose-700">
-                Evaluasi Kinerja Personal · Sesi Anonim ({evaluatedMemberIds.length} anggota dinilai)
+                Evaluasi Kinerja Personal · {evaluatedMemberIds.length} anggota dinilai
               </div>
               <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#2D1A22]">
                 Pilih Anggota yang Ingin Dinilai
@@ -267,7 +275,7 @@ export function PersonalEvalStep({
               </p>
             </div>
 
-            <div className="shrink-0">
+            <div className="w-full md:w-auto shrink-0 min-w-0">
               <label htmlFor="dept-filter" className="block text-xs font-medium text-[#7E5A68] mb-1">
                 Filter Departemen
               </label>
@@ -275,7 +283,7 @@ export function PersonalEvalStep({
                 id="dept-filter"
                 value={filterDeptId}
                 onChange={(e) => setFilterDeptId(e.target.value)}
-                className="w-full sm:w-64 min-h-[42px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className="w-full sm:w-64 max-w-full min-w-0 min-h-[42px] rounded-xl border border-rose-200 bg-[#FFF9FA] px-3 py-2 text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
               >
                 <option value={primaryDepartment.id}>{primaryDepartment.name} (Wajib)</option>
                 <option value="all">Semua Departemen</option>
@@ -372,6 +380,7 @@ export function PersonalEvalStep({
         /* Individual Member Evaluation Form */
         <form
           onSubmit={handleSaveAndPickAnother}
+          noValidate
           className="bg-white rounded-2xl border border-rose-100 p-6 sm:p-8 shadow-[0_6px_24px_-8px_rgba(225,29,72,0.08)]"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-rose-100">
@@ -428,20 +437,32 @@ export function PersonalEvalStep({
           <div className="pt-6 border-t border-rose-100 space-y-2.5">
             <label
               htmlFor="personal-feedback"
-              className="flex items-center gap-2 font-display font-semibold text-base text-[#2D1A22]"
+              className="flex flex-wrap items-center gap-2 font-display font-semibold text-base text-[#2D1A22]"
             >
               <MessageSquareHeart className="w-4 h-4 text-rose-600" aria-hidden="true" />
-              <span>Pesan / Evaluasi Personal Anonim (Opsional)</span>
+              <span>
+                Kritik, Saran, dan Apresiasi Personal{' '}
+                <span className="text-rose-600" aria-hidden="true">
+                  *
+                </span>
+              </span>
+              <span className="text-xs font-medium text-rose-700">(Wajib diisi)</span>
             </label>
             <p className="text-xs sm:text-sm text-[#6B4A57]">
-              Berikan apresiasi atau saran pengembangan diri untuk {selectedMember.name}. Pesan ini
-              dikirim tanpa identitas pengirim.
+              Berikan kritik, saran, apresiasi, maupun masukan pengembangan diri yang membangun
+              untuk {selectedMember.name}.
             </p>
             <textarea
+              ref={feedbackRef}
               id="personal-feedback"
               rows={3}
+              required
+              aria-required="true"
               value={feedback}
-              onChange={(e) => setFeedback(e.target.value)}
+              onChange={(e) => {
+                setFeedback(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
               placeholder="Contoh: Sangat responsif saat koordinasi dan selalu membantu anggota tim lainnya..."
               className="w-full rounded-xl border border-rose-200 bg-[#FFF9FA] px-4 py-3 text-sm text-[#2D1A22] placeholder:text-[#A38490] focus:outline-none focus:ring-2 focus:ring-rose-500"
             />

@@ -1,5 +1,5 @@
 export const SUPABASE_SCHEMA_SQL = `-- Jalankan SQL ini di Supabase SQL Editor (https://supabase.com/dashboard)
--- Sistem Evaluasi Kinerja HMP PG-PAUD UNESA (100% Anonim)
+-- Sistem Evaluasi Kinerja HMP PG-PAUD UNESA
 
 create table if not exists public.departments (
   id text primary key,
@@ -19,6 +19,7 @@ create table if not exists public.members (
 create table if not exists public.department_evaluations (
   id uuid primary key default gen_random_uuid(),
   department_id text not null references public.departments(id) on delete cascade,
+  responder_member_id text references public.members(id) on delete set null,
   score_proker int2 not null check (score_proker between 1 and 5),
   score_coordination int2 not null check (score_coordination between 1 and 5),
   score_communication int2 not null check (score_communication between 1 and 5),
@@ -32,6 +33,7 @@ create table if not exists public.personal_evaluations (
   id uuid primary key default gen_random_uuid(),
   member_id text not null references public.members(id) on delete cascade,
   department_id text not null references public.departments(id) on delete cascade,
+  responder_member_id text references public.members(id) on delete set null,
   score_responsibility int2 not null check (score_responsibility between 1 and 5),
   score_activity int2 not null check (score_activity between 1 and 5),
   score_attitude int2 not null check (score_attitude between 1 and 5),
@@ -44,10 +46,13 @@ create table if not exists public.personal_evaluations (
 create table if not exists public.app_settings (
   id text primary key,
   org_name text not null default 'HMP PG-PAUD UNESA',
+  cabinet_name text default '',
   period text not null default '2025–2026',
   logo_url text default '',
+  cabinet_logo_url text default '',
   hero_image_url text default '',
   thankyou_image_url text default '',
+  layout_settings jsonb,
   admin_password_hash text default '',
   department_indicators jsonb,
   personal_indicators jsonb,
@@ -55,16 +60,23 @@ create table if not exists public.app_settings (
   updated_at timestamptz default now()
 );
 
+alter table public.department_evaluations add column if not exists responder_member_id text references public.members(id) on delete set null;
+alter table public.personal_evaluations add column if not exists responder_member_id text references public.members(id) on delete set null;
+alter table public.app_settings add column if not exists cabinet_name text default '';
+alter table public.app_settings add column if not exists cabinet_logo_url text default '';
 alter table public.app_settings add column if not exists hero_image_url text default '';
 alter table public.app_settings add column if not exists thankyou_image_url text default '';
+alter table public.app_settings add column if not exists layout_settings jsonb;
 alter table public.app_settings add column if not exists department_indicators jsonb;
 alter table public.app_settings add column if not exists personal_indicators jsonb;
 alter table public.app_settings add column if not exists score_labels jsonb;
 
 create index if not exists idx_members_department_id on public.members(department_id);
 create index if not exists idx_dept_eval_department_id on public.department_evaluations(department_id);
+create index if not exists idx_dept_eval_responder_id on public.department_evaluations(responder_member_id);
 create index if not exists idx_personal_eval_member_id on public.personal_evaluations(member_id);
 create index if not exists idx_personal_eval_department_id on public.personal_evaluations(department_id);
+create index if not exists idx_personal_eval_responder_id on public.personal_evaluations(responder_member_id);
 
 alter table public.departments enable row level security;
 alter table public.members enable row level security;
@@ -154,3 +166,23 @@ create policy "Allow public read member_access" on public.member_access for sele
 create policy "Allow public insert member_access" on public.member_access for insert with check (true);
 create policy "Allow public update member_access" on public.member_access for update using (true) with check (true);
 create policy "Allow public delete member_access" on public.member_access for delete using (true);`;
+
+export const RESPONDER_TRACKING_SQL = `-- Tambahkan kolom responder_member_id agar Admin dapat memantau pengisian & jawaban responder
+alter table public.department_evaluations
+  add column if not exists responder_member_id text references public.members(id) on delete set null;
+
+alter table public.personal_evaluations
+  add column if not exists responder_member_id text references public.members(id) on delete set null;
+
+create index if not exists idx_dept_eval_responder_id on public.department_evaluations(responder_member_id);
+create index if not exists idx_personal_eval_responder_id on public.personal_evaluations(responder_member_id);`;
+
+export const APP_SETTINGS_LOGO_LAYOUT_SQL = `-- Tambahkan kolom nama kabinet, logo kabinet, dan pengaturan posisi logo/gambar ke app_settings
+alter table public.app_settings
+  add column if not exists cabinet_name text default '';
+
+alter table public.app_settings
+  add column if not exists cabinet_logo_url text default '';
+
+alter table public.app_settings
+  add column if not exists layout_settings jsonb;`;
