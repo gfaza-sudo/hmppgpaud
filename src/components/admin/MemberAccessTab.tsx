@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { Department, Member, MemberAccessCsvRow, MemberAccessRecord } from '../../types';
 import {
+  deleteAllMemberAccess,
   deleteMemberAccess,
   fetchMemberAccessList,
   toggleMemberAccessStatus,
@@ -94,6 +95,8 @@ export function MemberAccessTab({
   const [showEditPw, setShowEditPw] = useState(false);
   const [updatingPw, setUpdatingPw] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteAllOpen, setConfirmDeleteAllOpen] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   // CSV Template & Bulk Import
   const [csvPreview, setCsvPreview] = useState<MemberAccessCsvRow[]>([]);
@@ -455,6 +458,92 @@ export function MemberAccessTab({
         type: 'error',
         text: err instanceof Error ? err.message : 'Gagal menghapus akses anggota.',
       });
+    }
+  };
+
+  const handleDeleteAllAccessOnly = async () => {
+    setDeletingAll(true);
+    setStatusBanner(null);
+    try {
+      const removedCount = records.length;
+      if (!tableMissing) {
+        await deleteAllMemberAccess();
+      }
+      setRecords([]);
+      setConfirmDeleteId(null);
+      setConfirmDeleteAllOpen(false);
+      setEditingMemberId(null);
+      setEditPassword('');
+      setStatusBanner({
+        type: 'success',
+        text: `Berhasil menghapus seluruh ${removedCount} data akses & password login anggota yang tersimpan.`,
+      });
+      await onRefresh();
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Gagal menghapus seluruh data akses anggota.',
+      });
+    } finally {
+      setDeletingAll(false);
+    }
+  };
+
+  const handleDeleteAllAccessAndMasterData = async () => {
+    setDeletingAll(true);
+    setStatusBanner(null);
+    try {
+      const removedAccessCount = records.length;
+      const removedMembersCount = members.length;
+      const removedDeptsCount = departments.length;
+
+      if (!tableMissing) {
+        await deleteAllMemberAccess();
+      }
+
+      const { error: delMemErr } = await supabase
+        .from('members')
+        .delete()
+        .neq('id', '__none__');
+      if (delMemErr) throw delMemErr;
+
+      const { error: delDeptErr } = await supabase
+        .from('departments')
+        .delete()
+        .neq('id', '__none__');
+      if (delDeptErr) throw delDeptErr;
+
+      setRecords([]);
+      setConfirmDeleteId(null);
+      setConfirmDeleteAllOpen(false);
+      setEditingMemberId(null);
+      setEditPassword('');
+      setCsvPreview([]);
+      setCsvFileName(null);
+      setFilterDeptId('all');
+      onSyncMasterData([], []);
+
+      setStatusBanner({
+        type: 'success',
+        text: `Seluruh data tersimpan berhasil dihapus (${removedAccessCount} akses login, ${removedMembersCount} anggota, dan ${removedDeptsCount} departemen).`,
+      });
+      await onRefresh();
+    } catch (err) {
+      const diag = diagnoseSupabaseError(err);
+      setStatusBanner({
+        type: 'error',
+        text:
+          err instanceof Error && !('code' in err)
+            ? err.message
+            : diag.detail
+              ? `${diag.message} ${diag.detail}`
+              : diag.message,
+      });
+    } finally {
+      setDeletingAll(false);
     }
   };
 
@@ -1220,31 +1309,109 @@ export function MemberAccessTab({
       </div>
 
       {/* Registered Members List */}
-      <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4 overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-display font-bold text-base sm:text-lg text-[#2D1A22]">
               Daftar Anggota dengan Akses Login ({registeredRows.length})
             </h3>
             <p className="text-xs sm:text-sm text-[#6B4A57]">
-              Kelola status aktif atau ubah password masing-masing anggota di sini.
+              Kelola status aktif, ubah password, atau hapus seluruh data yang tersimpan di sini.
             </p>
           </div>
 
-          <div className="relative w-full sm:w-64 min-w-0 shrink-0">
-            <Search
-              className="w-4 h-4 text-[#8C6D79] absolute left-3 top-1/2 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama atau departemen..."
-              className="w-full max-w-full min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] pl-9 pr-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
-            />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto min-w-0">
+            <div className="relative w-full sm:w-64 min-w-0">
+              <Search
+                className="w-4 h-4 text-[#8C6D79] absolute left-3 top-1/2 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari nama atau departemen..."
+                className="w-full max-w-full min-w-0 min-h-[40px] rounded-xl border border-rose-200 bg-[#FFF9FA] pl-9 pr-3 py-2 text-xs sm:text-sm text-[#2D1A22] focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+
+            {(records.length > 0 || members.length > 0 || departments.length > 0) &&
+              !confirmDeleteAllOpen && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDeleteId(null);
+                    setConfirmDeleteAllOpen(true);
+                  }}
+                  className="w-full sm:w-auto max-w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl text-xs sm:text-sm font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap text-center shrink-0"
+                >
+                  <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Hapus Semua Data</span>
+                </button>
+              )}
           </div>
         </div>
+
+        {confirmDeleteAllOpen && (
+          <div
+            role="alert"
+            className="rounded-xl bg-red-50 border border-red-200 p-4 space-y-3"
+          >
+            <div className="space-y-1 text-xs sm:text-sm text-red-950">
+              <p className="font-semibold">
+                Konfirmasi Hapus Semua Data Tersimpan
+              </p>
+              <p className="leading-relaxed">
+                Saat ini tersimpan{' '}
+                <strong className="tabular-nums">{records.length} akses &amp; password</strong>,{' '}
+                <strong className="tabular-nums">{members.length} anggota</strong>, dan{' '}
+                <strong className="tabular-nums">{departments.length} departemen</strong> di Supabase.
+                Pilih tindakan penghapusan yang diinginkan:
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
+              {records.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDeleteAllAccessOnly}
+                  disabled={deletingAll}
+                  className="w-full sm:w-auto max-w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-red-800 bg-white hover:bg-red-100 border border-red-300 disabled:opacity-50 cursor-pointer whitespace-normal sm:whitespace-nowrap text-center"
+                >
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {deletingAll
+                      ? 'Menghapus...'
+                      : `Hapus Semua Password & Akses Saja (${records.length})`}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleDeleteAllAccessAndMasterData}
+                disabled={deletingAll}
+                className="w-full sm:w-auto max-w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 cursor-pointer whitespace-normal sm:whitespace-nowrap text-center"
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {deletingAll
+                    ? 'Menghapus...'
+                    : 'Hapus Total (Akses, Anggota & Departemen)'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteAllOpen(false)}
+                disabled={deletingAll}
+                className="w-full sm:w-auto max-w-full px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-medium text-[#2D1A22] bg-white border border-rose-200 hover:bg-rose-50 cursor-pointer whitespace-normal sm:whitespace-nowrap text-center"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="overflow-x-auto border border-rose-100 rounded-xl">
           <table className="w-full text-left text-xs sm:text-sm">

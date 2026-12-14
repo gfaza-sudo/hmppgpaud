@@ -171,6 +171,22 @@ export async function deleteMemberAccess(memberId: string): Promise<void> {
   }
 }
 
+export async function deleteAllMemberAccess(): Promise<void> {
+  const { error } = await supabase
+    .from('member_access')
+    .delete()
+    .neq('member_id', '__none__');
+
+  if (error) {
+    if (isMemberAccessTableMissingError(error)) {
+      throw new Error(
+        'Tabel member_access belum dibuat di Supabase. Jalankan SQL Tabel Akses Anggota terlebih dahulu.'
+      );
+    }
+    throw new Error(error.message || 'Gagal menghapus seluruh data akses & password anggota.');
+  }
+}
+
 export async function verifyMemberLogin(
   memberId: string,
   password: string
