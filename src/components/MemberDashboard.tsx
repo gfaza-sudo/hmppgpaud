@@ -38,17 +38,6 @@ function calcDeptAvg(ev: DepartmentEvaluation): number {
   );
 }
 
-function calcPersonalAvg(ev: PersonalEvaluation): number {
-  return (
-    (ev.score_responsibility +
-      ev.score_activity +
-      ev.score_attitude +
-      ev.score_teamwork +
-      ev.score_initiative) /
-    5
-  );
-}
-
 export function MemberDashboard({
   member,
   settings,
@@ -88,28 +77,11 @@ export function MemberDashboard({
     [deptEvaluations, member.department_id]
   );
 
-  const personalOverallAvg = useMemo(() => {
-    if (myPersonalEvals.length === 0) return 0;
-    const sum = myPersonalEvals.reduce((acc, ev) => acc + calcPersonalAvg(ev), 0);
-    return sum / myPersonalEvals.length;
-  }, [myPersonalEvals]);
-
   const myDeptOverallAvg = useMemo(() => {
     if (myDeptEvals.length === 0) return 0;
     const sum = myDeptEvals.reduce((acc, ev) => acc + calcDeptAvg(ev), 0);
     return sum / myDeptEvals.length;
   }, [myDeptEvals]);
-
-  const personalIndicatorAverages = useMemo(() => {
-    return settings.personal_indicators.map((ind) => {
-      if (myPersonalEvals.length === 0) return { ...ind, avg: 0 };
-      const sum = myPersonalEvals.reduce(
-        (acc, ev) => acc + (ev[ind.key as keyof PersonalEvaluation] as number),
-        0
-      );
-      return { ...ind, avg: sum / myPersonalEvals.length };
-    });
-  }, [myPersonalEvals, settings.personal_indicators]);
 
   const deptIndicatorAverages = useMemo(() => {
     return settings.department_indicators.map((ind) => {
@@ -134,7 +106,6 @@ export function MemberDashboard({
     });
   }, [departments, deptEvaluations]);
 
-  const personalShortLabels = settings.personal_indicators.map((i) => i.shortLabel);
   const deptShortLabels = settings.department_indicators.map((i) => i.shortLabel);
 
   return (
@@ -193,20 +164,19 @@ export function MemberDashboard({
       {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white rounded-2xl border border-rose-100 p-4 sm:p-5 space-y-1">
-          <div className="text-xs font-medium text-[#7E5A68]">Respon Personal Saya</div>
+          <div className="text-xs font-medium text-[#7E5A68]">Masukan Personal Saya</div>
           <div className="font-display font-bold text-2xl sm:text-3xl text-[#2D1A22] tabular-nums">
             {myPersonalEvals.length}
           </div>
-          <div className="text-xs text-[#7E5A68]">Penilaian anonim masuk</div>
+          <div className="text-xs text-[#7E5A68]">Evaluasi tertulis anonim</div>
         </div>
 
         <div className="bg-white rounded-2xl border border-rose-100 p-4 sm:p-5 space-y-1">
-          <div className="text-xs font-medium text-[#7E5A68]">Rata-Rata Skor Personal</div>
-          <div className="font-display font-bold text-2xl sm:text-3xl text-rose-700 tabular-nums">
-            {personalOverallAvg > 0 ? personalOverallAvg.toFixed(2) : '0.00'}{' '}
-            <span className="text-sm font-normal text-[#8C6D79]">/ 5.00</span>
+          <div className="text-xs font-medium text-[#7E5A68]">Departemen Anda</div>
+          <div className="font-display font-bold text-base sm:text-lg text-rose-700 leading-snug line-clamp-2">
+            {myDepartment?.name || 'Departemen'}
           </div>
-          <div className="text-xs text-[#7E5A68]">Akumulasi 5 indikator</div>
+          <div className="text-xs text-[#7E5A68] truncate">{member.position}</div>
         </div>
 
         <div className="bg-white rounded-2xl border border-rose-100 p-4 sm:p-5 space-y-1">
@@ -257,44 +227,16 @@ export function MemberDashboard({
 
       {sectionView === 'personal' ? (
         <div className="space-y-6">
-          {/* 5 Personal Indicators */}
-          <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4">
-            <h2 className="font-display font-bold text-base sm:text-lg text-[#2D1A22] flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-rose-600" aria-hidden="true" />
-              <span>Rata-Rata Skor Personal per Indikator</span>
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              {personalIndicatorAverages.map((ind) => (
-                <div
-                  key={ind.key}
-                  className="bg-[#FFF9FA] border border-rose-100 rounded-xl p-3.5 space-y-1.5"
-                >
-                  <div className="text-xs font-medium text-[#5C3D49]">{ind.shortLabel}</div>
-                  <div className="font-mono tabular-nums text-lg font-bold text-rose-700">
-                    {ind.avg.toFixed(2)}{' '}
-                    <span className="text-xs font-normal text-[#8C6D79]">/ 5</span>
-                  </div>
-                  <div className="w-full h-2 bg-rose-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-rose-500 rounded-full origin-left transition-transform duration-300"
-                      style={{ transform: `scaleX(${Math.min(ind.avg / 5, 1)})` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Individual Anonymous Personal Feedback */}
+          {/* Individual Anonymous Personal Feedback (Written Only) */}
           <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4">
             <div>
               <h2 className="font-display font-bold text-base sm:text-lg text-[#2D1A22] flex items-center gap-2">
                 <MessageSquareText className="w-5 h-5 text-rose-600" aria-hidden="true" />
-                <span>Rincian Skor &amp; Pesan Evaluasi Personal Anonim ({myPersonalEvals.length})</span>
+                <span>Rincian Evaluasi Personal Anonim ({myPersonalEvals.length})</span>
               </h2>
               <p className="text-xs sm:text-sm text-[#6B4A57]">
-                Menampilkan rincian nilai dan pesan masukan yang ditujukan untuk Anda tanpa
-                identitas pengirim.
+                Menampilkan evaluasi, kritik, saran, dan apresiasi tertulis yang ditujukan untuk
+                Anda tanpa identitas pengirim.
               </p>
             </div>
 
@@ -304,39 +246,25 @@ export function MemberDashboard({
               </div>
             ) : (
               <div className="divide-y divide-rose-100">
-                {myPersonalEvals.map((ev, idx) => {
-                  const avg = calcPersonalAvg(ev);
-                  return (
-                    <article key={ev.id} className="py-4 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-display font-bold text-xs sm:text-sm text-[#2D1A22]">
-                          Respon Anonim #{idx + 1}
-                        </span>
-                        <span className="text-xs sm:text-sm font-mono tabular-nums font-bold text-rose-700">
-                          Rata-rata: {avg.toFixed(2)} / 5.00
-                        </span>
-                      </div>
+                {myPersonalEvals.map((ev, idx) => (
+                  <article key={ev.id} className="py-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display font-bold text-xs sm:text-sm text-[#2D1A22]">
+                        Masukan Anonim #{idx + 1}
+                      </span>
+                    </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5C3D49] font-mono tabular-nums">
-                        <span>{personalShortLabels[0] || 'Tanggung Jawab'}: {ev.score_responsibility}/5</span>
-                        <span>{personalShortLabels[1] || 'Keaktifan'}: {ev.score_activity}/5</span>
-                        <span>{personalShortLabels[2] || 'Sikap'}: {ev.score_attitude}/5</span>
-                        <span>{personalShortLabels[3] || 'Teamwork'}: {ev.score_teamwork}/5</span>
-                        <span>{personalShortLabels[4] || 'Inisiatif'}: {ev.score_initiative}/5</span>
-                      </div>
-
-                      <div className="bg-[#FFF9FA] border border-rose-100 rounded-xl p-3.5 text-sm text-[#2D1A22] leading-relaxed">
-                        {ev.feedback && ev.feedback.trim().length > 0 ? (
-                          <p>{ev.feedback}</p>
-                        ) : (
-                          <p className="italic text-[#8C6D79]">
-                            (Tidak ada pesan tertulis pada respon ini)
-                          </p>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
+                    <div className="bg-[#FFF9FA] border border-rose-100 rounded-xl p-3.5 text-sm text-[#2D1A22] leading-relaxed">
+                      {ev.feedback && ev.feedback.trim().length > 0 ? (
+                        <p>{ev.feedback}</p>
+                      ) : (
+                        <p className="italic text-[#8C6D79]">
+                          (Tidak ada pesan tertulis pada respon ini)
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                ))}
               </div>
             )}
           </section>

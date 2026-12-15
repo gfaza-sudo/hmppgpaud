@@ -31,11 +31,11 @@ export interface PersonalEvaluation {
   member_id: string;
   department_id: string;
   responder_member_id?: string | null;
-  score_responsibility: number;
-  score_activity: number;
-  score_attitude: number;
-  score_teamwork: number;
-  score_initiative: number;
+  score_responsibility: number | null;
+  score_activity: number | null;
+  score_attitude: number | null;
+  score_teamwork: number | null;
+  score_initiative: number | null;
   feedback: string | null;
   created_at?: string;
 }

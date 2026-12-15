@@ -34,7 +34,6 @@ interface ResponderTrackingTabProps {
   deptEvaluations: DepartmentEvaluation[];
   personalEvaluations: PersonalEvaluation[];
   departmentIndicators: IndicatorMeta[];
-  personalIndicators: IndicatorMeta[];
   attributionColumnMissing: boolean;
   onRefresh: () => Promise<void>;
 }
@@ -50,17 +49,6 @@ function calcDeptAvg(ev: DepartmentEvaluation): number {
   );
 }
 
-function calcPersonalAvg(ev: PersonalEvaluation): number {
-  return (
-    (ev.score_responsibility +
-      ev.score_activity +
-      ev.score_attitude +
-      ev.score_teamwork +
-      ev.score_initiative) /
-    5
-  );
-}
-
 export function ResponderTrackingTab({
   departments,
   members,
@@ -68,7 +56,6 @@ export function ResponderTrackingTab({
   deptEvaluations,
   personalEvaluations,
   departmentIndicators,
-  personalIndicators,
   attributionColumnMissing,
   onRefresh,
 }: ResponderTrackingTabProps) {
@@ -197,7 +184,6 @@ export function ResponderTrackingTab({
   );
 
   const deptShortLabels = departmentIndicators.map((i) => i.shortLabel);
-  const personalShortLabels = personalIndicators.map((i) => i.shortLabel);
 
   const handleCopySql = async () => {
     try {
@@ -272,15 +258,15 @@ export function ResponderTrackingTab({
       rows.push([
         sender?.name || 'Tidak Tercatat',
         senderDept,
-        'Evaluasi Personal',
+        'Evaluasi Personal (Tertulis)',
         targetMember?.name || ev.member_id,
         targetDept,
-        ev.score_responsibility,
-        ev.score_activity,
-        ev.score_attitude,
-        ev.score_teamwork,
-        ev.score_initiative,
-        calcPersonalAvg(ev).toFixed(2),
+        '-',
+        '-',
+        '-',
+        '-',
+        '-',
+        '-',
         ev.feedback || '',
       ]);
     });
@@ -746,27 +732,6 @@ export function ResponderTrackingTab({
                             {target?.position ? ` (${target.position})` : ''}
                           </span>
                         </div>
-                        <span className="text-xs sm:text-sm font-mono tabular-nums font-bold text-rose-700">
-                          Rata-rata: {calcPersonalAvg(ev).toFixed(2)} / 5.00
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5C3D49] font-mono tabular-nums">
-                        <span>
-                          {personalShortLabels[0] || 'Tanggung Jawab'}: {ev.score_responsibility}/5
-                        </span>
-                        <span>
-                          {personalShortLabels[1] || 'Keaktifan'}: {ev.score_activity}/5
-                        </span>
-                        <span>
-                          {personalShortLabels[2] || 'Sikap'}: {ev.score_attitude}/5
-                        </span>
-                        <span>
-                          {personalShortLabels[3] || 'Teamwork'}: {ev.score_teamwork}/5
-                        </span>
-                        <span>
-                          {personalShortLabels[4] || 'Inisiatif'}: {ev.score_initiative}/5
-                        </span>
                       </div>
 
                       <div className="bg-[#FFF9FA] border border-rose-100 rounded-xl p-3.5 text-sm text-[#2D1A22] leading-relaxed flex items-start gap-2">

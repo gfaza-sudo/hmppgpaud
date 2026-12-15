@@ -36,17 +36,17 @@ create table if not exists public.department_evaluations (
   created_at timestamptz default now()
 );
 
--- 4. Tabel Evaluasi Kinerja Personal
+-- 4. Tabel Evaluasi Kinerja Personal (Evaluasi Tertulis)
 create table if not exists public.personal_evaluations (
   id uuid primary key default gen_random_uuid(),
   member_id text not null references public.members(id) on delete cascade,
   department_id text not null references public.departments(id) on delete cascade,
   responder_member_id text references public.members(id) on delete set null,
-  score_responsibility int2 not null check (score_responsibility between 1 and 5),
-  score_activity int2 not null check (score_activity between 1 and 5),
-  score_attitude int2 not null check (score_attitude between 1 and 5),
-  score_teamwork int2 not null check (score_teamwork between 1 and 5),
-  score_initiative int2 not null check (score_initiative between 1 and 5),
+  score_responsibility int2 check (score_responsibility is null or score_responsibility between 1 and 5),
+  score_activity int2 check (score_activity is null or score_activity between 1 and 5),
+  score_attitude int2 check (score_attitude is null or score_attitude between 1 and 5),
+  score_teamwork int2 check (score_teamwork is null or score_teamwork between 1 and 5),
+  score_initiative int2 check (score_initiative is null or score_initiative between 1 and 5),
   feedback text default '',
   created_at timestamptz default now()
 );
@@ -72,6 +72,12 @@ create table if not exists public.app_settings (
 -- Migrasi aman jika tabel sudah dibuat sebelumnya
 alter table public.department_evaluations add column if not exists responder_member_id text references public.members(id) on delete set null;
 alter table public.personal_evaluations add column if not exists responder_member_id text references public.members(id) on delete set null;
+alter table public.personal_evaluations
+  alter column score_responsibility drop not null,
+  alter column score_activity drop not null,
+  alter column score_attitude drop not null,
+  alter column score_teamwork drop not null,
+  alter column score_initiative drop not null;
 alter table public.app_settings add column if not exists cabinet_name text default '';
 alter table public.app_settings add column if not exists cabinet_logo_url text default '';
 alter table public.app_settings add column if not exists hero_image_url text default '';

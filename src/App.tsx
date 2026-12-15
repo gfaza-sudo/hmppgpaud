@@ -395,34 +395,68 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSubmitPersonalEval = async (
-    member: Member,
-    scores: Record<string, number>,
-    feedback: string
-  ) => {
+  const handleSubmitPersonalEval = async (member: Member, feedback: string) => {
     if (!responderMember) {
       throw new Error('Silakan masuk menggunakan akun anggota himpunan terlebih dahulu.');
     }
 
-    const basePayload = {
-      member_id: member.id,
-      department_id: member.department_id,
-      score_responsibility: scores.score_responsibility,
-      score_activity: scores.score_activity,
-      score_attitude: scores.score_attitude,
-      score_teamwork: scores.score_teamwork,
-      score_initiative: scores.score_initiative,
-      feedback,
+    const isLegacyScoreConstraintError = (err: { code?: string; message?: string } | null) => {
+      if (!err) return false;
+      const msg = (err.message || '').toLowerCase();
+      return (
+        err.code === '23502' ||
+        err.code === '23514' ||
+        msg.includes('null value') ||
+        msg.includes('not-null') ||
+        msg.includes('score_')
+      );
     };
 
-    let { error } = await supabase.from('personal_evaluations').insert({
-      ...basePayload,
-      responder_member_id: responderMember.id,
+    const insertPersonalPayload = async (
+      scores: {
+        score_responsibility: number | null;
+        score_activity: number | null;
+        score_attitude: number | null;
+        score_teamwork: number | null;
+        score_initiative: number | null;
+      }
+    ) => {
+      const basePayload = {
+        member_id: member.id,
+        department_id: member.department_id,
+        ...scores,
+        feedback,
+      };
+
+      const res = await supabase.from('personal_evaluations').insert({
+        ...basePayload,
+        responder_member_id: responderMember.id,
+      });
+
+      if (res.error && isResponderTrackingColumnMissingError(res.error)) {
+        return await supabase.from('personal_evaluations').insert(basePayload);
+      }
+
+      return res;
+    };
+
+    let { error } = await insertPersonalPayload({
+      score_responsibility: null,
+      score_activity: null,
+      score_attitude: null,
+      score_teamwork: null,
+      score_initiative: null,
     });
 
-    if (error && isResponderTrackingColumnMissingError(error)) {
-      const retry = await supabase.from('personal_evaluations').insert(basePayload);
-      error = retry.error;
+    if (error && isLegacyScoreConstraintError(error)) {
+      const legacyRetry = await insertPersonalPayload({
+        score_responsibility: 5,
+        score_activity: 5,
+        score_attitude: 5,
+        score_teamwork: 5,
+        score_initiative: 5,
+      });
+      error = legacyRetry.error;
     }
 
     if (error) {
@@ -517,8 +551,6 @@ export default function App() {
                 primaryDepartment={selectedDept}
                 departments={departments}
                 members={members}
-                indicators={settings.personal_indicators}
-                scoreLabels={settings.score_labels}
                 evaluatedMemberIds={evaluatedMemberIds}
                 onSubmitMemberEval={handleSubmitPersonalEval}
                 onFinish={handleFinishWizard}

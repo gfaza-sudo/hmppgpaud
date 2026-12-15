@@ -23,7 +23,6 @@ interface RecapTabProps {
   deptEvaluations: DepartmentEvaluation[];
   personalEvaluations: PersonalEvaluation[];
   departmentIndicators: IndicatorMeta[];
-  personalIndicators: IndicatorMeta[];
 }
 
 function calcDeptAvg(ev: DepartmentEvaluation): number {
@@ -37,24 +36,12 @@ function calcDeptAvg(ev: DepartmentEvaluation): number {
   );
 }
 
-function calcPersonalAvg(ev: PersonalEvaluation): number {
-  return (
-    (ev.score_responsibility +
-      ev.score_activity +
-      ev.score_attitude +
-      ev.score_teamwork +
-      ev.score_initiative) /
-    5
-  );
-}
-
 export function RecapTab({
   departments,
   members,
   deptEvaluations,
   personalEvaluations,
   departmentIndicators,
-  personalIndicators,
 }: RecapTabProps) {
   const [sectionView, setSectionView] = useState<'department' | 'personal'>('department');
 
@@ -103,10 +90,9 @@ export function RecapTab({
     return sum / deptEvaluations.length;
   }, [deptEvaluations]);
 
-  const overallPersonalAvg = useMemo(() => {
-    if (personalEvaluations.length === 0) return 0;
-    const sum = personalEvaluations.reduce((acc, ev) => acc + calcPersonalAvg(ev), 0);
-    return sum / personalEvaluations.length;
+  const evaluatedMemberCount = useMemo(() => {
+    const ids = new Set(personalEvaluations.map((ev) => ev.member_id));
+    return ids.size;
   }, [personalEvaluations]);
 
   // Per-indicator overall averages (Department)
@@ -173,68 +159,19 @@ export function RecapTab({
     });
   }, [departments, anonymizedDeptEvals]);
 
-  // Per-indicator overall averages (Personal)
-  const personalIndicatorAverages = useMemo(() => {
-    return personalIndicators.map((ind) => {
-      if (personalEvaluations.length === 0) return { ...ind, avg: 0 };
-      const sum = personalEvaluations.reduce(
-        (acc, ev) => acc + (ev[ind.key as keyof PersonalEvaluation] as number),
-        0
-      );
-      return { ...ind, avg: sum / personalEvaluations.length };
-    });
-  }, [personalEvaluations, personalIndicators]);
-
-  // Per-member averages
+  // Per-member written evaluation summaries (no star scores)
   const memberSummaries = useMemo(() => {
     return members
       .filter((m) => personalDeptFilter === 'all' || m.department_id === personalDeptFilter)
       .map((member) => {
         const rows = anonymizedPersonalEvals.filter((ev) => ev.member_id === member.id);
-        const count = rows.length;
         const feedbackList = rows
           .map((ev) => (ev.feedback || '').trim())
           .filter((fb) => fb.length > 0);
-        if (count === 0) {
-          return {
-            member,
-            deptName: deptMap[member.department_id]?.name || '—',
-            count: 0,
-            responsibility: 0,
-            activity: 0,
-            attitude: 0,
-            teamwork: 0,
-            initiative: 0,
-            overall: 0,
-            feedbackList: [] as string[],
-          };
-        }
-        const sum = rows.reduce(
-          (acc, ev) => ({
-            responsibility: acc.responsibility + ev.score_responsibility,
-            activity: acc.activity + ev.score_activity,
-            attitude: acc.attitude + ev.score_attitude,
-            teamwork: acc.teamwork + ev.score_teamwork,
-            initiative: acc.initiative + ev.score_initiative,
-          }),
-          { responsibility: 0, activity: 0, attitude: 0, teamwork: 0, initiative: 0 }
-        );
-        const responsibility = sum.responsibility / count;
-        const activity = sum.activity / count;
-        const attitude = sum.attitude / count;
-        const teamwork = sum.teamwork / count;
-        const initiative = sum.initiative / count;
-        const overall = (responsibility + activity + attitude + teamwork + initiative) / 5;
         return {
           member,
           deptName: deptMap[member.department_id]?.name || '—',
-          count,
-          responsibility,
-          activity,
-          attitude,
-          teamwork,
-          initiative,
-          overall,
+          count: rows.length,
           feedbackList,
         };
       });
@@ -300,7 +237,6 @@ export function RecapTab({
 
   // CSV Exports
   const deptShortLabels = departmentIndicators.map((i) => i.shortLabel);
-  const personalShortLabels = personalIndicators.map((i) => i.shortLabel);
 
   const handleExportDeptRecapCsv = () => {
     downloadCsvFile(
@@ -370,31 +306,19 @@ export function RecapTab({
 
   const handleExportPersonalRecapCsv = () => {
     downloadCsvFile(
-      'rekap_rata_rata_personal_hmp_pgpaud.csv',
+      'rekap_evaluasi_personal_hmp_pgpaud.csv',
       [
         'Nama Anggota',
         'Departemen',
         'Jabatan',
-        'Jumlah Respon',
-        personalShortLabels[0] || 'Tanggung Jawab',
-        personalShortLabels[1] || 'Keaktifan',
-        personalShortLabels[2] || 'Sikap & Etika',
-        personalShortLabels[3] || 'Teamwork',
-        personalShortLabels[4] || 'Inisiatif & Solusi',
-        'Rata-Rata Keseluruhan',
-        'Pesan / Kritik & Saran Personal',
+        'Jumlah Evaluasi Masuk',
+        'Evaluasi, Kritik, Saran & Apresiasi Personal',
       ],
       memberSummaries.map((s) => [
         s.member.name,
         s.deptName,
         s.member.position,
         s.count,
-        s.responsibility.toFixed(2),
-        s.activity.toFixed(2),
-        s.attitude.toFixed(2),
-        s.teamwork.toFixed(2),
-        s.initiative.toFixed(2),
-        s.overall.toFixed(2),
         s.feedbackList.length > 0
           ? s.feedbackList.map((fb, idx) => `${idx + 1}. ${fb}`).join('\n')
           : '-',
@@ -412,13 +336,7 @@ export function RecapTab({
         'Nama Anggota Dinilai',
         'Departemen',
         'Jabatan',
-        personalShortLabels[0] || 'Tanggung Jawab',
-        personalShortLabels[1] || 'Keaktifan',
-        personalShortLabels[2] || 'Sikap & Etika',
-        personalShortLabels[3] || 'Teamwork',
-        personalShortLabels[4] || 'Inisiatif & Solusi',
-        'Rata-Rata Respon',
-        'Pesan Evaluasi Personal',
+        'Evaluasi Tertulis Personal',
       ],
       filteredPersonalSubmissions.map((ev, index) => {
         const mem = memberMap[ev.member_id];
@@ -431,12 +349,6 @@ export function RecapTab({
           mem?.name || ev.member_id,
           deptMap[ev.department_id]?.name || ev.department_id,
           mem?.position || '',
-          ev.score_responsibility,
-          ev.score_activity,
-          ev.score_attitude,
-          ev.score_teamwork,
-          ev.score_initiative,
-          calcPersonalAvg(ev).toFixed(2),
           ev.feedback || '',
         ];
       })
@@ -484,16 +396,16 @@ export function RecapTab({
           <div className="font-display font-bold text-2xl sm:text-3xl text-[#2D1A22] tabular-nums">
             {personalEvaluations.length}
           </div>
-          <div className="text-xs text-[#7E5A68]">Penilaian anggota masuk</div>
+          <div className="text-xs text-[#7E5A68]">Evaluasi tertulis masuk</div>
         </div>
 
         <div className="bg-white rounded-2xl border border-rose-100 p-4 sm:p-5 space-y-1">
-          <div className="text-xs font-medium text-[#7E5A68]">Rata-Rata Skor Personal</div>
+          <div className="text-xs font-medium text-[#7E5A68]">Anggota Telah Dievaluasi</div>
           <div className="font-display font-bold text-2xl sm:text-3xl text-rose-700 tabular-nums">
-            {overallPersonalAvg > 0 ? overallPersonalAvg.toFixed(2) : '0.00'}{' '}
-            <span className="text-sm font-normal text-[#8C6D79]">/ 5.00</span>
+            {evaluatedMemberCount}{' '}
+            <span className="text-sm font-normal text-[#8C6D79]">/ {members.length}</span>
           </div>
-          <div className="text-xs text-[#7E5A68]">Akumulasi 5 indikator</div>
+          <div className="text-xs text-[#7E5A68]">Mendapat masukan personal</div>
         </div>
       </div>
 
@@ -804,36 +716,17 @@ export function RecapTab({
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Personal Indicator Averages */}
-          <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4">
-            <h3 className="font-display font-bold text-base sm:text-lg text-[#2D1A22] flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-rose-600" aria-hidden="true" />
-              <span>Rata-Rata Skor Indikator Personal (Keseluruhan)</span>
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              {personalIndicatorAverages.map((ind) => (
-                <div key={ind.key} className="bg-[#FFF9FA] border border-rose-100 rounded-xl p-3.5 space-y-1.5">
-                  <div className="text-xs font-medium text-[#5C3D49]">{ind.shortLabel}</div>
-                  <div className="font-mono tabular-nums text-lg font-bold text-rose-700">
-                    {ind.avg.toFixed(2)} <span className="text-xs font-normal text-[#8C6D79]">/ 5</span>
-                  </div>
-                  <div className="w-full h-2 bg-rose-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-rose-500 rounded-full origin-left"
-                      style={{ transform: `scaleX(${Math.min(ind.avg / 5, 1)})` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Per-Member Summary Table */}
+          {/* Per-Member Written Summary Table */}
           <section className="bg-white rounded-2xl border border-rose-100 p-5 sm:p-6 space-y-4 overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h3 className="font-display font-bold text-base sm:text-lg text-[#2D1A22]">
-                Rekapitulasi Rata-Rata Skor per Anggota
-              </h3>
+              <div>
+                <h3 className="font-display font-bold text-base sm:text-lg text-[#2D1A22]">
+                  Rekapitulasi Masukan Personal per Anggota
+                </h3>
+                <p className="text-xs sm:text-sm text-[#6B4A57]">
+                  Evaluasi personal kini berbentuk catatan tertulis tanpa penilaian bintang.
+                </p>
+              </div>
               <select
                 value={personalDeptFilter}
                 onChange={(e) => {
@@ -857,48 +750,43 @@ export function RecapTab({
                 <thead className="bg-rose-50 text-[#2D1A22] font-semibold">
                   <tr>
                     <th className="px-4 py-2.5">Nama Anggota</th>
-                    <th className="px-3 py-2.5">Departemen & Jabatan</th>
-                    <th className="px-3 py-2.5 text-right">Respon</th>
-                    <th className="px-3 py-2.5 text-right">{personalShortLabels[0] || 'Tanggung Jawab'}</th>
-                    <th className="px-3 py-2.5 text-right">{personalShortLabels[1] || 'Keaktifan'}</th>
-                    <th className="px-3 py-2.5 text-right">{personalShortLabels[2] || 'Sikap'}</th>
-                    <th className="px-3 py-2.5 text-right">{personalShortLabels[3] || 'Teamwork'}</th>
-                    <th className="px-3 py-2.5 text-right">{personalShortLabels[4] || 'Inisiatif'}</th>
-                    <th className="px-4 py-2.5 text-right">Rata-Rata</th>
+                    <th className="px-3 py-2.5">Departemen &amp; Jabatan</th>
+                    <th className="px-3 py-2.5 text-right whitespace-nowrap">Jumlah Evaluasi</th>
+                    <th className="px-4 py-2.5">Ringkasan Masukan Tertulis</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-rose-100">
                   {memberSummaries.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="px-4 py-8 text-center text-[#7E5A68]">
+                      <td colSpan={4} className="px-4 py-8 text-center text-[#7E5A68]">
                         Belum ada data anggota.
                       </td>
                     </tr>
                   ) : (
                     memberSummaries.map((s) => (
-                      <tr key={s.member.id} className="hover:bg-rose-50/30">
-                        <td className="px-4 py-2.5 font-medium text-[#2D1A22]">{s.member.name}</td>
+                      <tr key={s.member.id} className="hover:bg-rose-50/30 align-top">
+                        <td className="px-4 py-2.5 font-medium text-[#2D1A22] whitespace-nowrap">
+                          {s.member.name}
+                        </td>
                         <td className="px-3 py-2.5 text-[#5C3D49]">
                           {s.deptName} · <span className="text-[#7E5A68]">{s.member.position}</span>
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{s.count}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                          {s.count ? s.responsibility.toFixed(2) : '—'}
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums font-semibold text-rose-700">
+                          {s.count}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                          {s.count ? s.activity.toFixed(2) : '—'}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                          {s.count ? s.attitude.toFixed(2) : '—'}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                          {s.count ? s.teamwork.toFixed(2) : '—'}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                          {s.count ? s.initiative.toFixed(2) : '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-rose-700">
-                          {s.count ? s.overall.toFixed(2) : '—'}
+                        <td className="px-4 py-2.5 text-[#5C3D49] max-w-md">
+                          {s.feedbackList.length > 0 ? (
+                            <p className="line-clamp-2 text-xs leading-relaxed">
+                              {s.feedbackList[0]}
+                              {s.feedbackList.length > 1
+                                ? ` (+${s.feedbackList.length - 1} masukan lainnya)`
+                                : ''}
+                            </p>
+                          ) : (
+                            <span className="text-xs italic text-[#8C6D79]">
+                              Belum ada masukan tertulis
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))
@@ -995,7 +883,6 @@ export function RecapTab({
               <div className="divide-y divide-rose-100">
                 {filteredPersonalSubmissions.map((ev, idx) => {
                   const mem = memberMap[ev.member_id];
-                  const avg = calcPersonalAvg(ev);
                   const sender = ev.responder_member_id
                     ? memberMap[ev.responder_member_id]
                     : undefined;
@@ -1025,17 +912,6 @@ export function RecapTab({
                             {senderDept ? ` (${senderDept})` : ''}
                           </span>
                         </div>
-                        <div className="text-xs sm:text-sm font-mono tabular-nums font-bold text-rose-700">
-                          Rata-rata: {avg.toFixed(2)} / 5.00
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5C3D49] font-mono tabular-nums">
-                        <span>{personalShortLabels[0] || 'Tanggung Jawab'}: {ev.score_responsibility}/5</span>
-                        <span>{personalShortLabels[1] || 'Keaktifan'}: {ev.score_activity}/5</span>
-                        <span>{personalShortLabels[2] || 'Sikap'}: {ev.score_attitude}/5</span>
-                        <span>{personalShortLabels[3] || 'Teamwork'}: {ev.score_teamwork}/5</span>
-                        <span>{personalShortLabels[4] || 'Inisiatif'}: {ev.score_initiative}/5</span>
                       </div>
 
                       <div className="bg-[#FFF9FA] border border-rose-100 rounded-xl p-3.5 text-sm text-[#2D1A22] leading-relaxed">

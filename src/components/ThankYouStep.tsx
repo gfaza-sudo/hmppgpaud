@@ -103,7 +103,7 @@ export function ThankYouStep({
             <span className="tabular-nums font-medium">1 Evaluasi Departemen Tersimpan</span>
             <span aria-hidden="true" className="text-rose-300">·</span>
             <span className="tabular-nums font-medium">
-              {personalCount} Evaluasi Personal Tersimpan
+              {personalCount} Evaluasi Personal Tertulis Tersimpan
             </span>
             {totalDeptCount > 0 && (
               <>

@@ -203,7 +203,6 @@ export function AdminDashboard({
           deptEvaluations={deptEvaluations}
           personalEvaluations={personalEvaluations}
           departmentIndicators={settings.department_indicators}
-          personalIndicators={settings.personal_indicators}
           attributionColumnMissing={attributionColumnMissing}
           onRefresh={onRefresh}
         />
@@ -242,7 +241,6 @@ export function AdminDashboard({
           deptEvaluations={deptEvaluations}
           personalEvaluations={personalEvaluations}
           departmentIndicators={settings.department_indicators}
-          personalIndicators={settings.personal_indicators}
         />
       )}
 
